@@ -4,7 +4,6 @@ import { GROUPS, useStore } from '../store'
 import { useSync } from '../sync'
 import * as act from '../actions'
 import { toast } from './Dialogs'
-import { Logo } from './Logo'
 import { MenuButton } from './Menu'
 import * as I from './Icons'
 
@@ -79,7 +78,6 @@ export function Sidebar() {
   return (
     <aside className="sidebar" aria-label="Library">
       <div className="brand">
-        <Logo size={34} />
         <span className="brand-name">Sonatelle</span>
       </div>
 

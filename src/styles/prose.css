@@ -1,6 +1,6 @@
 /*
  * The reading surface: a calm serif at a generous size and leading, in the
- * spirit of Medium and Anthropic's long-form pages. Headings use Rye.
+ * spirit of Medium and Anthropic's long-form pages.
  */
 
 .prose {
@@ -38,8 +38,9 @@
 
 .prose h1,
 .prose h2 {
-  font-family: var(--font-western);
-  font-weight: 400;
+  font-family: var(--font-heading);
+  font-weight: 640;
+  letter-spacing: -0.012em;
   color: var(--ink);
   margin: 1.7em 0 0;
 }
@@ -247,4 +248,48 @@
   height: 18px;
   margin: 0 3px;
   background: var(--rule);
+}
+
+/* Tables */
+.prose .tableWrapper {
+  margin-top: 1.2em;
+  overflow-x: auto;
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+.prose th,
+.prose td {
+  border: 1px solid var(--rule);
+  padding: 0.45em 0.7em;
+  text-align: left;
+  vertical-align: top;
+  min-width: 4em;
+}
+.prose th {
+  font-weight: 650;
+  background: var(--hover);
+}
+.prose td > p,
+.prose th > p {
+  margin: 0;
+}
+.prose .selectedCell {
+  background: var(--selection);
+}
+
+/* Images */
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.4em auto 0;
+  border-radius: 4px;
+}
+.prose img.ProseMirror-selectednode {
+  outline: 2px solid var(--ink-3);
+  outline-offset: 3px;
 }

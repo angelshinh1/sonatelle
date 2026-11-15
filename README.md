@@ -1,7 +1,7 @@
 # Sonatelle
 
 A quiet notes app with nested projects, stars and "important" marks. Black and white, with a
-western face for names and headings and an ink-drawn horse whose mane is six guitar strings.
+western wordmark and calm serif headings.
 
 - **One sidebar.** Starred, Important, All notes, Projects and Trash each open in place. Projects
   open to show their sub-projects and notes, as deep as you like. Drag the sidebar edge to resize it.
@@ -10,6 +10,7 @@ western face for names and headings and an ink-drawn horse whose mane is six gui
 - **Star** anything (red). Mark a note **important** with the guitar pick (gold).
 - **History** on every note. Earlier versions are kept while you write, and always before an agent edits.
 - **Search** with `Ctrl K` (full text, on the server). New note with `Alt N`. Focus mode with `Ctrl \`.
+- **Tables and images.** Insert them from a note's ··· menu, or paste and drop images straight in.
 - **Works offline.** Edits are queued on the device and sent when the server is back.
 - **Agents** can read and write notes over MCP. Their changes appear live in any open browser.
 
@@ -89,6 +90,9 @@ Four layers, each independent of the others:
    Readable in any editor even if Sonatelle is gone, with git keeping every past version.
 3. **Note history** inside the app, with one-click restore.
 4. **Export** from Settings: one JSON file with everything. Import merges it back.
+
+Images live in `data/uploads` and are copied into the Markdown mirror's `files/` folder. Snapshots hold
+the database only, so keep `data/` itself backed up (the Docker volume) if you rely on images.
 
 The replica is a fifth, live copy, used automatically when the primary can't be read.
 
@@ -207,6 +211,5 @@ WantedBy=default.target
 | `server/mcp.ts` | MCP tools for agents |
 | `shared/` | Types, Markdown conversion, sample content |
 | `src/sync.ts` | Browser data: cached library, offline outbox, live updates |
-| `src/components/` | Sidebar, project page, note view, history, search, settings, the horse |
-| `scripts/draw-horse.py` | Draws the horse as tapered ink strokes |
+| `src/components/` | Sidebar, project page, note view, history, search, settings |
 | `tests/` | Server tests |

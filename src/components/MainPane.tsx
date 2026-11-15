@@ -3,7 +3,6 @@ import { useLibrary } from '../data'
 import { useStore } from '../store'
 import { unlock, useSync } from '../sync'
 import * as act from '../actions'
-import { HorseIllustration } from './Logo'
 import { NoteView } from './NoteView'
 import { ProjectView } from './ProjectView'
 import * as I from './Icons'
@@ -35,7 +34,6 @@ function Welcome({ ready }: { ready: boolean }) {
       </div>
       {ready && (
         <div className="welcome">
-          <HorseIllustration className="welcome-horse" />
           <h2>Sonatelle</h2>
           <p>Pick a note from the sidebar, or start a fresh page.</p>
           <div className="actions">
@@ -76,7 +74,6 @@ export function UnlockScreen() {
           }
         }}
       >
-        <HorseIllustration className="unlock-horse" />
         <h2>Sonatelle</h2>
         <p>This library is locked. Enter its access token once on this device.</p>
         <input className="text-input" type="password" autoFocus autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Access token" />
