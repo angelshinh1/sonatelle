@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { toMarkdown } from '../shared/markdown.ts'
@@ -47,7 +47,7 @@ export class Mirror {
   private again = false
   lastRun: number | null = null
   lastError: string | null = null
-  private opts: { dir: string; remote: string | null; delayMs: number; enabled: boolean }
+  private opts: { dir: string; remote: string | null; delayMs: number; enabled: boolean; uploadsDir?: string }
   private loadAll: () => { projects: Project[]; notes: Note[] }
 
   constructor(opts: Mirror['opts'], loadAll: Mirror['loadAll']) {
@@ -125,7 +125,9 @@ export class Mirror {
       const parts = folder(n.projectId)
       let file = join(this.opts.dir, ...parts, safe(n.title || 'Untitled') + '.md')
       if (wanted.has(file)) file = file.replace(/\.md$/, ` (${n.id.slice(0, 6)}).md`)
-      const body = `${frontMatter(n, parts.join('/'))}\n\n# ${n.title || 'Untitled'}\n\n${toMarkdown(n.content)}`
+      // Images are copied to /files in the repo, so links point there.
+      const md = toMarkdown(n.content).replaceAll('](./api/files/', '](/files/')
+      const body = `${frontMatter(n, parts.join('/'))}\n\n# ${n.title || 'Untitled'}\n\n${md}`
       wanted.set(file, body)
     }
 
@@ -137,7 +139,7 @@ export class Mirror {
     }
     const sweep = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === '.git') continue
+        if (entry.name === '.git' || entry.name === 'files') continue
         const p = join(dir, entry.name)
         if (entry.isDirectory()) {
           sweep(p)
@@ -147,6 +149,7 @@ export class Mirror {
     }
     sweep(this.opts.dir)
 
+    if (this.opts.uploadsDir && existsSync(this.opts.uploadsDir)) cpSync(this.opts.uploadsDir, join(this.opts.dir, 'files'), { recursive: true })
     await this.git('add', '-A')
     const changed = await this.git('diff', '--cached', '--quiet').then(
       () => false,

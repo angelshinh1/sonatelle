@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Hono, type Context } from 'hono'
 import { setCookie, deleteCookie } from 'hono/cookie'
 import { streamSSE } from 'hono/streaming'
@@ -109,7 +112,10 @@ export function apiRoutes(d: Deps) {
   /* Everything below needs the token, when one is set -------------- */
 
   api.use('*', requireAuth(config.token))
-  api.use('*', bodyLimit({ maxSize: config.bodyLimitBytes, onError: (c) => c.json({ error: 'That is too big to save in one go' }, 413) }))
+  api.use('*', async (c, next) => {
+    const max = c.req.path.endsWith('/uploads') ? 10 * 1024 * 1024 : config.bodyLimitBytes
+    return bodyLimit({ maxSize: max, onError: (cc) => cc.json({ error: 'That is too big to save in one go' }, 413) })(c, next)
+  })
   api.use(
     '*',
     rateLimit({
@@ -173,6 +179,32 @@ export function apiRoutes(d: Deps) {
   api.get('/notes/:id/revisions', (c) => c.json(svc.revisions(c.req.param('id'))))
   api.get('/revisions/:rid', (c) => c.json(svc.revision(Number(c.req.param('rid')))))
   api.post('/notes/:id/revisions/:rid/restore', (c) => c.json(svc.restoreRevision(c.req.param('id'), Number(c.req.param('rid')), sourceOf(c))))
+
+  /* Images ------------------------------------------------------- */
+
+  // Stored by content hash, so the same image is kept once. SVG is refused:
+  // it can carry script.
+  const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif' }
+  api.post('/uploads', async (c) => {
+    const ext = TYPES[(c.req.header('content-type') ?? '').split(';')[0].trim()]
+    if (!ext) throw new AppError(415, 'Only PNG, JPEG, GIF, WebP and AVIF images')
+    const buf = Buffer.from(await c.req.arrayBuffer())
+    if (!buf.length) throw new AppError(400, 'Empty file')
+    const name = createHash('sha256').update(buf).digest('hex').slice(0, 32) + '.' + ext
+    mkdirSync(config.uploadsDir, { recursive: true })
+    const file = join(config.uploadsDir, name)
+    if (!existsSync(file)) writeFileSync(file, buf)
+    d.mirror.touched()
+    return c.json({ url: `./api/files/${name}` }, 201)
+  })
+  api.get('/files/:name', (c) => {
+    const name = c.req.param('name')
+    const m = /^[a-f0-9]{32}\.(png|jpg|gif|webp|avif)$/.exec(name)
+    const file = join(config.uploadsDir, name)
+    if (!m || !existsSync(file)) throw new AppError(404, 'Image not found')
+    const type = Object.entries(TYPES).find(([, e]) => e === m[1])![0]
+    return c.body(readFileSync(file), 200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=31536000, immutable' })
+  })
 
   /* Backups ------------------------------------------------------- */
 

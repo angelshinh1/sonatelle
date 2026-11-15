@@ -53,3 +53,17 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string })?.error ?? res.statusText)
   return data as T
 }
+
+/** Uploads an image file and returns the URL to put in the note. */
+export async function uploadImage(file: File): Promise<string> {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Images can be up to 10 MB')
+  let res: Response
+  try {
+    res = await fetch('./api/uploads', { method: 'POST', headers: { 'content-type': file.type, 'x-client-id': clientId }, body: file, credentials: 'same-origin' })
+  } catch {
+    throw new OfflineError('Images need the server, which is out of reach right now')
+  }
+  const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
+  if (!res.ok || !data.url) throw new ApiError(res.status, data.error ?? res.statusText)
+  return data.url
+}

@@ -35,7 +35,7 @@ const backups = new Backups(opened.db, {
 // The mirror reads everything through the service, which isn't built yet.
 let service!: Service
 const mirror = new Mirror(
-  { dir: config.mirrorDir, remote: config.mirrorRemote, delayMs: config.mirrorDelayMs, enabled: config.mirrorEnabled },
+  { dir: config.mirrorDir, remote: config.mirrorRemote, delayMs: config.mirrorDelayMs, enabled: config.mirrorEnabled, uploadsDir: config.uploadsDir },
   () => service.everything(),
 )
 service = new Service(opened.db, config.replicaDb, cache, bus, backups, mirror, {

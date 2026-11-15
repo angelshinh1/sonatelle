@@ -38,6 +38,13 @@ describe('markdown', () => {
     expect(toMarkdown(fromMarkdown(back))).toBe(back)
   })
 
+  it('round-trips tables and images', () => {
+    const md = '| Song | Tuning |\n| --- | --- |\n| Blackbird | Standard |\n| Song idea | Drop D |\n\n![a horse](./api/files/abc.png)\n'
+    const doc = fromMarkdown(md)
+    expect(doc.content?.map((n) => n.type)).toEqual(['table', 'image'])
+    expect(toMarkdown(doc)).toBe(md)
+  })
+
   it('keeps plain text one block per line', () => {
     expect(toPlainText(fromMarkdown('# A\n\nB\n\n- c\n- d'))).toBe('A\nB\nc\nd')
   })

@@ -7,6 +7,10 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import Highlight from '@tiptap/extension-highlight'
 import Typography from '@tiptap/extension-typography'
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
+import Image from '@tiptap/extension-image'
+import { uploadImage } from '../api'
+import { toast } from './Dialogs'
 import { ask } from './Dialogs'
 import * as I from './Icons'
 
@@ -16,11 +20,13 @@ export function Body({
   editable,
   className,
   onChange,
+  onReady,
 }: {
   initial: JSONContent | null
   editable: boolean
   className: string
   onChange?: (json: JSONContent, text: string) => void
+  onReady?: (editor: Editor) => void
 }) {
   // Only save once the reader actually does something. Loading a note can
   // normalise its content, and that alone shouldn't count as an edit.
@@ -28,6 +34,26 @@ export function Body({
   const touch = () => {
     touched.current = true
     return false
+  }
+
+  // Pasted or dropped image files are uploaded, then placed where they landed.
+  const ref = useRef<Editor | null>(null)
+  const insertImages = (files: File[], pos?: number) => {
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    if (!images.length) return false
+    touched.current = true
+    for (const f of images) {
+      uploadImage(f).then(
+        (src) => {
+          const ed = ref.current
+          if (!ed) return
+          const at = pos ?? ed.state.selection.to
+          ed.chain().focus().insertContentAt(at, { type: 'image', attrs: { src, alt: f.name.replace(/\.[^.]+$/, '') } }).run()
+        },
+        (e) => toast(`Could not add that image: ${(e as Error).message}`),
+      )
+    }
+    return true
   }
 
   const editor = useEditor(
@@ -42,6 +68,11 @@ export function Body({
         TaskItem.configure({ nested: true }),
         Highlight,
         Typography.configure({ emDash: false }),
+        Table.configure({ resizable: false }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        Image,
       ],
       content: initial ?? '',
       editable,
@@ -50,6 +81,12 @@ export function Body({
         handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, cut: touch },
         attributes: { class: className, spellcheck: 'true', 'aria-label': 'Note body' },
         // Ctrl/Cmd-click opens links; a plain click just places the caret.
+        handlePaste: (_view, event) => insertImages([...(event.clipboardData?.files ?? [])]),
+        handleDrop: (view, event) => {
+          const files = [...((event as DragEvent).dataTransfer?.files ?? [])]
+          const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+          return insertImages(files, pos)
+        },
         handleClick: (_view, _pos, event) => {
           const a = (event.target as HTMLElement).closest('a')
           if (a && (event.metaKey || event.ctrlKey)) {
@@ -63,6 +100,12 @@ export function Body({
     },
     [],
   )
+
+  useEffect(() => {
+    ref.current = editor
+    if (editor) onReady?.(editor)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor])
 
   // Keep class (font / size) in sync with settings without rebuilding.
   useEffect(() => {

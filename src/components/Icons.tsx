@@ -176,3 +176,16 @@ export const Clock = (p: P) => (
     <path d="M12 7.5V12l3 2" />
   </Base>
 )
+export const Table = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
+    <path d="M3.5 10h17M3.5 14.5h17M10 5v14" />
+  </Base>
+)
+export const Image = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4" />
+  </Base>
+)

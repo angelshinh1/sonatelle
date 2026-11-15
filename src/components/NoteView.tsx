@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAutosize } from '../lib/autosize'
-import type { JSONContent } from '@tiptap/react'
+import type { Editor, JSONContent } from '@tiptap/react'
 import { toMarkdown, type DocNode } from '../../shared/markdown.ts'
 import type { ChangeEvent } from '../../shared/types.ts'
 import { projectPath, useLibrary, type NoteMeta } from '../data'
@@ -10,6 +10,7 @@ import * as act from '../actions'
 import { fullDate, plural, relativeTime } from '../lib/text'
 import { toast } from './Dialogs'
 import { Body } from './Editor'
+import { uploadImage } from '../api'
 import { HistoryDialog } from './HistoryDialog'
 import { MenuButton } from './Menu'
 import * as I from './Icons'
@@ -32,6 +33,9 @@ export function NoteView({ note }: { note: NoteMeta }) {
   const [typing, setTyping] = useState(false)
   const [history, setHistory] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<Editor | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const inTable = () => !!editorRef.current?.isActive('table')
 
   // Unsent edits, flushed after a pause, when the note closes or the tab hides.
   const pending = useRef<{ title?: string; content?: JSONContent; text?: string }>({})
@@ -177,6 +181,15 @@ export function NoteView({ note }: { note: NoteMeta }) {
           icon={<I.More size={17} />}
           items={[
             !trashed && { label: 'Move to', icon: <I.Move />, onSelect: () => act.moveNote(note) },
+            !trashed && {
+              label: 'Insert table',
+              icon: <I.Table />,
+              onSelect: () => editorRef.current?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+            },
+            !trashed && { label: 'Insert image', icon: <I.Image />, onSelect: () => fileRef.current?.click() },
+            !trashed && inTable() && { label: 'Add column', icon: <I.Plus />, onSelect: () => editorRef.current?.chain().focus().addColumnAfter().run() },
+            !trashed && inTable() && { label: 'Remove table', icon: <I.Trash />, onSelect: () => editorRef.current?.chain().focus().deleteTable().run() },
+            'sep',
             { label: 'History', icon: <I.Clock />, onSelect: () => (flush(), setHistory(true)) },
             {
               label: 'Copy as Markdown',
@@ -255,12 +268,31 @@ export function NoteView({ note }: { note: NoteMeta }) {
               editable={!trashed}
               className={`prose size-${settings.textSize}${settings.bodyFont === 'sans' ? ' sans' : ''}`}
               onChange={(j, t) => onBodyChange.current(j, t)}
+              onReady={(ed) => (editorRef.current = ed)}
             />
           ) : (
             <div className="prose loading" aria-busy="true" />
           )}
         </article>
       </div>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          try {
+            const src = await uploadImage(f)
+            editorRef.current?.chain().focus().setImage({ src, alt: f.name.replace(/\.[^.]+$/, '') }).run()
+          } catch (err) {
+            toast(`Could not add that image: ${(err as Error).message}`)
+          }
+        }}
+      />
 
       {history && (
         <HistoryDialog

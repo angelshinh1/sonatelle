@@ -23,6 +23,8 @@ export const config = {
   dataDir,
   primaryDb: resolve(dataDir, 'sonatelle.db'),
   replicaDb: resolve(dataDir, 'sonatelle.replica.db'),
+  /** Images added to notes. */
+  uploadsDir: resolve(dataDir, 'uploads'),
   /** Replica lag: copy primary to replica this long after the last write. */
   replicaDelayMs: int('REPLICA_DELAY_MS', 2_000),
 

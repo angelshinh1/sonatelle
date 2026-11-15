@@ -25,7 +25,7 @@ export const emptyDoc = (): DocNode => ({ type: 'doc', content: [{ type: 'paragr
 /* Plain text                                                          */
 /* ------------------------------------------------------------------ */
 
-const BLOCKS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'listItem', 'taskItem'])
+const BLOCKS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'listItem', 'taskItem', 'table'])
 
 /** Plain text of a document, one block per line. Used for search and previews. */
 export function toPlainText(node: DocNode | null | undefined): string {
@@ -33,6 +33,7 @@ export function toPlainText(node: DocNode | null | undefined): string {
   if (node.type === 'text') return node.text ?? ''
   if (node.type === 'hardBreak') return '\n'
   const parts = (node.content ?? []).map(toPlainText)
+  if (node.type === 'tableRow') return parts.join('  ')
   return BLOCKS.has(node.type) ? parts.join('\n') : parts.join('')
 }
 
@@ -81,6 +82,19 @@ function blockMd(n: DocNode): string {
       return '#'.repeat(Number(n.attrs?.level ?? 1)) + ' ' + inlineMd(n.content)
     case 'horizontalRule':
       return '---'
+    case 'image': {
+      const a = n.attrs ?? {}
+      return `![${String(a.alt ?? '').replace(/[[\]]/g, '')}](${String(a.src ?? '')}${a.title ? ` "${String(a.title).replace(/"/g, '')}"` : ''})`
+    }
+    case 'table': {
+      const rows = (n.content ?? []).map((row) =>
+        (row.content ?? []).map((cell) => blocksMd(cell.content, true).replace(/\n/g, ' ').replace(/\|/g, '\\|').trim()),
+      )
+      if (!rows.length) return ''
+      const cols = Math.max(...rows.map((r) => r.length))
+      const line = (cells: string[]) => '| ' + Array.from({ length: cols }, (_, i) => cells[i] ?? '').join(' | ') + ' |'
+      return [line(rows[0]), '| ' + Array(cols).fill('---').join(' | ') + ' |', ...rows.slice(1).map(line)].join('\n')
+    }
     case 'codeBlock':
       return '```' + String(n.attrs?.language ?? '') + '\n' + toPlainText(n) + '\n```'
     case 'blockquote':
@@ -199,9 +213,37 @@ function blocksFrom(tokens: Token[]): DocNode[] {
         out.push({ type: 'heading', attrs: { level: Math.min(3, h.depth) }, content: inline(h.tokens) })
         break
       }
-      case 'paragraph':
-        out.push(para(inline((tok as Tokens.Paragraph).tokens)))
+      case 'paragraph': {
+        // Images are blocks in the editor, so they split a paragraph around them.
+        const toks = (tok as Tokens.Paragraph).tokens
+        let run: Token[] = []
+        const flush = () => {
+          const c = inline(run)
+          if (c.some((n) => n.type !== 'text' || (n.text ?? '').trim())) out.push(para(c))
+          run = []
+        }
+        for (const t of toks) {
+          if (t.type === 'image') {
+            flush()
+            const im = t as Tokens.Image
+            out.push({ type: 'image', attrs: { src: im.href, alt: im.text || null, title: im.title || null } })
+          } else run.push(t)
+        }
+        flush()
         break
+      }
+      case 'table': {
+        const t = tok as Tokens.Table
+        const cell = (type: string, c: Tokens.TableCell): DocNode => ({ type, content: [para(inline(c.tokens))] })
+        out.push({
+          type: 'table',
+          content: [
+            { type: 'tableRow', content: t.header.map((c) => cell('tableHeader', c)) },
+            ...t.rows.map((row) => ({ type: 'tableRow', content: row.map((c) => cell('tableCell', c)) })),
+          ],
+        })
+        break
+      }
       case 'hr':
         out.push({ type: 'horizontalRule' })
         break
