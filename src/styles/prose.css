@@ -1,0 +1,250 @@
+/*
+ * The reading surface: a calm serif at a generous size and leading, in the
+ * spirit of Medium and Anthropic's long-form pages. Headings use Rye.
+ */
+
+.prose {
+  --body-size: 19px;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-size: var(--body-size);
+  line-height: 1.7;
+  color: var(--ink);
+  outline: none;
+  min-height: 40vh;
+  overflow-wrap: break-word;
+}
+.prose.size-s {
+  --body-size: 17px;
+}
+.prose.size-l {
+  --body-size: 21px;
+}
+.prose.sans {
+  font-family: var(--font-sans);
+  font-size: calc(var(--body-size) - 2.5px);
+  letter-spacing: -0.006em;
+}
+
+.prose > * + * {
+  margin-top: 0.9em;
+}
+.prose p {
+  margin: 0;
+}
+.prose > p + p {
+  margin-top: 1.05em;
+}
+
+.prose h1,
+.prose h2 {
+  font-family: var(--font-western);
+  font-weight: 400;
+  color: var(--ink);
+  margin: 1.7em 0 0;
+}
+.prose h1 {
+  font-size: 1.65em;
+  line-height: 1.2;
+}
+.prose h2 {
+  font-size: 1.3em;
+  line-height: 1.25;
+}
+.prose h3 {
+  font-size: 1.04em;
+  font-weight: 650;
+  line-height: 1.4;
+  margin: 1.6em 0 0;
+}
+.prose h1 + *,
+.prose h2 + *,
+.prose h3 + * {
+  margin-top: 0.45em;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-4);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.prose a:hover {
+  text-decoration-color: var(--ink);
+}
+
+.prose strong {
+  font-weight: 680;
+}
+.prose mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0.05em 0.1em;
+}
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--code-bg);
+  border-radius: 4px;
+  padding: 0.12em 0.36em;
+}
+.prose pre {
+  margin-top: 1.2em;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--code-bg);
+  overflow-x: auto;
+  line-height: 1.55;
+}
+.prose pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.78em;
+}
+
+.prose blockquote {
+  margin: 1.3em 0 0;
+  padding: 0 0 0 1.1em;
+  border-left: 2px solid var(--ink);
+  color: var(--ink-2);
+  font-style: italic;
+}
+.prose.sans blockquote {
+  font-style: normal;
+}
+
+/* Section break, the Medium way. */
+.prose hr {
+  border: 0;
+  margin: 2.2em 0;
+  text-align: center;
+  overflow: visible;
+}
+.prose hr::after {
+  content: '· · ·';
+  letter-spacing: 0.6em;
+  color: var(--ink-3);
+}
+.prose hr.ProseMirror-selectednode::after {
+  color: var(--ink);
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+.prose li + li {
+  margin-top: 0.35em;
+}
+.prose li > p {
+  margin: 0;
+}
+.prose li::marker {
+  color: var(--ink-3);
+}
+
+/* Checklists */
+.prose ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0.1em;
+}
+.prose ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.prose ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.38em;
+  user-select: none;
+}
+.prose ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.prose ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.prose ul[data-type='taskList'] input[type='checkbox']:checked::after {
+  content: '';
+  width: 0.28em;
+  height: 0.52em;
+  margin-top: -0.12em;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.prose li[data-checked='true'] > div {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-4);
+}
+
+/* Placeholder */
+.prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-4);
+}
+
+.prose .ProseMirror-selectednode {
+  outline: 2px solid var(--ink-3);
+  outline-offset: 2px;
+}
+
+/* Selection bubble */
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.bubble button {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 5px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bubble button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.bubble button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--active);
+}
+.bubble .sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--rule);
+}
