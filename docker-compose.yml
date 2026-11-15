@@ -1,0 +1,39 @@
+# Sonatelle + Redis. Start with:  docker compose up -d --build
+# Settings come from a .env file next to this one (see .env.example).
+
+services:
+  sonatelle:
+    build: .
+    image: sonatelle:latest
+    restart: unless-stopped
+    # Published on this machine only. Reach it from elsewhere through
+    # Tailscale or a Cloudflare Tunnel (see README), not an open port.
+    ports:
+      - "127.0.0.1:${SONATELLE_HOST_PORT:-8787}:8787"
+    environment:
+      REDIS_URL: redis://redis:6379
+      SONATELLE_TOKEN: ${SONATELLE_TOKEN:-}
+      MIRROR_GIT_REMOTE: ${MIRROR_GIT_REMOTE:-}
+      BACKUP_DIR: /backups
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ${SONATELLE_DATA:-./data}:/data
+      # Point SONATELLE_BACKUPS at a synced folder (Dropbox, Drive, a NAS)
+      # and every snapshot leaves the machine too.
+      - ${SONATELLE_BACKUPS:-./data/backups}:/backups
+    depends_on:
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Cache and event stream only. SQLite is the source of truth, so Redis
+    # keeps nothing on disk and evicts old entries when it fills up.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
