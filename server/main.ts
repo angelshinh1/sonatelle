@@ -67,7 +67,8 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' ${inlineHashes.join(' ')}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Agents may link images on the web by URL, so https images are allowed.
+  "img-src 'self' data: https:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",

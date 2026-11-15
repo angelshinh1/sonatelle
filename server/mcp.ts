@@ -72,7 +72,9 @@ export function buildMcpServer(svc: Service, config: Config) {
         'Sonatelle is a personal notes app. Notes live in projects, and projects can nest. ' +
         'Use list_projects or search_notes to find things, get_note to read one as Markdown, and ' +
         'create_note / update_note to write. Prefer append_markdown when adding to a note, so you do not ' +
-        'rewrite what the person wrote. Projects can be referenced by id or by path like "Guitar / Songs".',
+        'rewrite what the person wrote. Projects can be referenced by id or by path like "Guitar / Songs". ' +
+        'Markdown supports headings, lists, checklists (- [ ]), quotes, code, ==highlight==, GitHub-style tables ' +
+        '(a header row, then | --- | under it) and images as ![alt](https://...).',
     },
   )
 
@@ -263,7 +265,7 @@ export function buildMcpServer(svc: Service, config: Config) {
     'create_note',
     {
       title: 'Create a note',
-      description: 'Creates a note from Markdown. Do not repeat the title as a heading in the body.',
+      description: 'Creates a note from Markdown (tables and image links included). Do not repeat the title as a heading in the body.',
       inputSchema: {
         title: z.string().max(300),
         markdown: z.string().max(500_000).default(''),
