@@ -68,6 +68,13 @@ function Shell() {
     if (status === 'online') migrateBrowserNotes()
   }, [status])
 
+  // Show the open note or project in the browser tab.
+  const sel = s.selection
+  const label = !sel ? '' : sel.kind === 'note' ? lib.noteById.get(sel.id)?.title || 'Untitled' : lib.projectById.get(sel.id)?.name || ''
+  useEffect(() => {
+    document.title = label ? `${label} · Sonatelle` : 'Sonatelle'
+  }, [label])
+
   const cls = ['app', s.focus && 'focus', s.navOpen && 'nav-open', s.selection && 'has-note'].filter(Boolean).join(' ')
   return (
     <div className={cls} style={{ '--sidebar-w': `${s.sidebarWidth}px` } as CSSProperties}>

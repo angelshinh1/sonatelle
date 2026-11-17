@@ -10,6 +10,7 @@ import Typography from '@tiptap/extension-typography'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import Image from '@tiptap/extension-image'
 import { uploadImage } from '../api'
+import { Mentions } from '../lib/mentions'
 import { toast } from './Dialogs'
 import { ask } from './Dialogs'
 import * as I from './Icons'
@@ -73,6 +74,7 @@ export function Body({
         TableHeader,
         TableCell,
         Image,
+        Mentions,
       ],
       content: initial ?? '',
       editable,

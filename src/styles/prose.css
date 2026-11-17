@@ -182,15 +182,15 @@
   cursor: pointer;
 }
 .prose ul[data-type='taskList'] input[type='checkbox']:checked {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 .prose ul[data-type='taskList'] input[type='checkbox']:checked::after {
   content: '';
   width: 0.28em;
   height: 0.52em;
   margin-top: -0.12em;
-  border: solid var(--bg);
+  border: solid var(--accent-ink);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -292,4 +292,13 @@
 .prose img.ProseMirror-selectednode {
   outline: 2px solid var(--ink-3);
   outline-offset: 3px;
+}
+
+/* @mentions, coloured as you type */
+.prose .mention {
+  color: var(--mention);
+  background: var(--mention-soft);
+  border-radius: 4px;
+  padding: 0 2px;
+  font-weight: 500;
 }

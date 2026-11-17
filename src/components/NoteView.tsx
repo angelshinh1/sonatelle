@@ -10,6 +10,7 @@ import * as act from '../actions'
 import { fullDate, plural, relativeTime } from '../lib/text'
 import { toast } from './Dialogs'
 import { Body } from './Editor'
+import { Outline } from './Outline'
 import { uploadImage } from '../api'
 import { HistoryDialog } from './HistoryDialog'
 import { MenuButton } from './Menu'
@@ -34,6 +35,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
   const [history, setHistory] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<Editor | null>(null)
+  const [editor, setEditor] = useState<Editor | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const inTable = () => !!editorRef.current?.isActive('table')
 
@@ -268,13 +270,17 @@ export function NoteView({ note }: { note: NoteMeta }) {
               editable={!trashed}
               className={`prose size-${settings.textSize}${settings.bodyFont === 'sans' ? ' sans' : ''}`}
               onChange={(j, t) => onBodyChange.current(j, t)}
-              onReady={(ed) => (editorRef.current = ed)}
+              onReady={(ed) => {
+                editorRef.current = ed
+                setEditor(ed)
+              }}
             />
           ) : (
             <div className="prose loading" aria-busy="true" />
           )}
         </article>
       </div>
+      <Outline editor={editor} />
 
       <input
         ref={fileRef}
