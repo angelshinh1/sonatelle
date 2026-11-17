@@ -1,7 +1,7 @@
 # Sonatelle
 
-A quiet notes app with nested projects, stars and "important" marks. Black and white, with a
-western wordmark and calm serif headings.
+A quiet, self-hosted notes app with nested projects, stars and "important" marks. Soft colours in
+light and dark, calm serif reading, and agents that can write alongside you.
 
 - **One sidebar.** Starred, Important, All notes, Projects and Trash each open in place. Projects
   open to show their sub-projects and notes, as deep as you like. Drag the sidebar edge to resize it.
@@ -11,6 +11,8 @@ western wordmark and calm serif headings.
 - **History** on every note. Earlier versions are kept while you write, and always before an agent edits.
 - **Search** with `Ctrl K` (full text, on the server). New note with `Alt N`. Focus mode with `Ctrl \`.
 - **Tables and images.** Insert them from a note's ··· menu, or paste and drop images straight in.
+- **Page outline.** Notes with headings get a slim outline on the right. Hover to jump around.
+- **@mentions** are coloured as you type.
 - **Works offline.** Edits are queued on the device and sent when the server is back.
 - **Agents** can read and write notes over MCP. Their changes appear live in any open browser.
 
@@ -70,10 +72,6 @@ create a fresh database. Anything damaged is moved aside, never deleted.
 commit the event reaches open browsers (Server-Sent Events), the replica and mirror schedulers, and
 the Redis Stream `sonatelle:events`. If Redis is away, events wait in the outbox and are sent later.
 
-**Kafka** was left out on purpose. A broker cluster for one person's notes adds a JVM and a lot of
-moving parts for nothing Redis Streams doesn't already give (an append-only log with consumer
-groups). The outbox makes Kafka a single extra sink later if it's ever wanted.
-
 Also built in: access token (optional), rate limiting on writes, request size limits, strict
 security headers with a hashed CSP, request IDs, structured JSON logs, `/metrics` for Prometheus,
 `/api/health`, graceful shutdown that finishes backups first, and schema migrations.
@@ -124,12 +122,86 @@ With an access token set, add `--header "Authorization: Bearer <token>"`. Client
 local (stdio) servers can bridge with the community `mcp-remote` package:
 `npx mcp-remote http://localhost:8787/mcp --header "Authorization: Bearer <token>"`.
 
+## Trade-offs
+
+Every choice here favours one person's notes being safe, fast and easy to run over scale nobody needs.
+
+### Why these pieces
+
+**SQLite over Postgres.** The whole library is one file. No database server to run, patch or tune;
+backups are file copies; full-text search comes built in (FTS5). The cost is one writer at a time,
+which is no cost at all for a personal notes app. If Sonatelle ever served a team, Postgres would be
+the move, and the service layer is the only place that would change.
+
+**A replica next to the primary.** A second copy of the database, refreshed a couple of seconds after
+writes. It gives an instant fallback for reads and for start-up if the primary file is damaged. The
+cost is double the disk for the database, which for text is small.
+
+**Redis, but optional.** Redis holds the shared cache and an event stream for anything that wants to
+follow changes. SQLite is already fast, so Redis earns its place mainly by keeping hot reads off the
+disk and giving outside consumers a durable log. Without `REDIS_URL` everything still works on the
+in-memory cache. If Redis falls over, a circuit breaker skips it rather than slowing every request.
+
+**Versioned cache keys instead of invalidation.** Keys carry the change number (`note:abc:s1042`), so
+a write never has to hunt down and delete stale entries. Readers simply ask for the new key. The cost
+is a few dead keys sitting in memory until their TTL ends, which is cheap.
+
+**The outbox pattern.** A write and its event are saved in the same transaction, so a change can never
+happen without its notification, or the other way round. Events are sent after commit and retried if
+Redis is away. The cost is a small events table, which is trimmed (see below).
+
+**Redis Streams, not Kafka.** Streams already give an append-only log with consumer groups. Kafka would
+add a JVM and a cluster to look after for one person's notes. The outbox means another sink can be
+added later without touching how writes work.
+
+**Server-Sent Events, not WebSockets.** Updates only flow one way (server to browser), so plain HTTP
+streaming is enough, works through proxies and reconnects on its own.
+
+**Markdown for agents, rich documents in the app.** The editor stores structured JSON, which keeps
+tables, tasks and images exact. Agents read and write Markdown, which is what they are good at, and
+the server converts both ways. A few rare formats may not survive the round trip, which is why every
+agent edit saves a history entry first.
+
+**Self-hosted, not a cloud service.** Your notes live on your own machine, private over Tailscale. The
+cost is that the machine has to stay on, and you look after it. Docker Compose and the backup layers
+keep that small.
+
+**Offline first in the browser.** The library is cached in IndexedDB and edits queue up when the server
+is unreachable. If two devices edit the same note while apart, the later save wins and the earlier one
+stays in history, so nothing is lost even when it isn't merged.
+
+### How junk is kept from piling up
+
+Something that writes all day will grow forever unless it is told not to. Each store has a limit:
+
+| What | How it stays small |
+| --- | --- |
+| Snapshots | The newest 48 are kept, plus one a day for 30 days. Older ones are deleted. |
+| Note history | At most one entry every 10 minutes while typing, and 100 per note. The oldest drop off. |
+| Events table | Sent events are trimmed, keeping the latest 20,000. |
+| Redis stream | Capped at about 10,000 entries (`MAXLEN ~`). |
+| Cache | Entries expire after 10 minutes in Redis and a minute in memory, and the in-memory cache holds 500 at most. |
+| Images | Named by a hash of their content, so the same image pasted twice is stored once. 10 MB each at most. |
+| Trash | Deleted notes wait in Trash until you empty it, so a mistake is always undoable. |
+| Runaway agents | Writes are rate limited per client and request bodies are capped at 4 MB. |
+| Damaged files | Moved aside during recovery rather than deleted. Clear them out by hand once you're happy. |
+
+All of these limits can be changed in `.env` (see Settings below). Two things are left to you on
+purpose: emptying the Trash, and images that no note uses any more. Both are cheap to keep, and
+deleting them automatically is the kind of tidiness that loses something you wanted.
+
+### What it doesn't try to do
+
+- **Multiple users or sharing.** One access token, one library.
+- **Live co-editing.** Changes appear live elsewhere, but two people typing in the same note at once
+  is not merged character by character.
+- **Running on serverless platforms.** Vercel and GitHub Pages have no lasting disk or long-lived
+  connections, which Sonatelle relies on.
+
 ## Hosting
 
-Sonatelle now has a server with a database file, a live event stream and git backups, so it needs a
-machine that stays on. That rules out GitHub Pages (static only) and makes Vercel a poor fit (no
-persistent disk, no long-lived connections, functions are short-lived). **Run it on this Linux
-machine with Docker Compose**, and reach it from your other devices privately with Tailscale.
+Sonatelle needs a machine that stays on: it keeps a database file and holds live connections open.
+**Run it with Docker Compose** and reach it from your other devices privately with Tailscale.
 
 ### 1. Start it
 
