@@ -150,10 +150,6 @@ is a few dead keys sitting in memory until their TTL ends, which is cheap.
 happen without its notification, or the other way round. Events are sent after commit and retried if
 Redis is away. The cost is a small events table, which is trimmed (see below).
 
-**Redis Streams, not Kafka.** Streams already give an append-only log with consumer groups. Kafka would
-add a JVM and a cluster to look after for one person's notes. The outbox means another sink can be
-added later without touching how writes work.
-
 **Server-Sent Events, not WebSockets.** Updates only flow one way (server to browser), so plain HTTP
 streaming is enough, works through proxies and reconnects on its own.
 

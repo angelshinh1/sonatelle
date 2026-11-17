@@ -16,11 +16,6 @@ import { inc } from './metrics.ts'
  *   - a Redis Stream (`sonatelle:events`), when Redis is configured, so other
  *     processes can follow along. Rows stay unpublished until Redis accepts
  *     them, and a retry loop drains them after an outage.
- *
- * Kafka was considered and left out on purpose: a broker cluster for one
- * person's notes adds a JVM and a lot of moving parts for no gain. Redis
- * Streams give the same append-only log with consumer groups. If Kafka is
- * ever wanted, it is one more sink in `drain()`.
  */
 
 export const STREAM = 'sonatelle:events'
