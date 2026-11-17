@@ -61,8 +61,8 @@ flowchart LR
 
 **Reads** go L1 memory, then Redis, then the primary database, then the replica. Cache keys carry
 the change number of what they hold (`note:abc:s1042`), so a write simply makes readers ask for a
-new key. Nothing is ever invalidated or overwritten, so the cache can't hand back stale notes. If
-Redis is slow or down, a circuit breaker skips it and reads go straight to SQLite.
+new key. Entries are never overwritten, so an older cached note can't pass itself off as a newer
+one. If Redis is slow or down, a circuit breaker skips it and reads go straight to SQLite.
 
 **Start-up** follows a recovery chain: open the primary; if it is missing or fails its integrity
 check, rebuild it from the replica; failing that, from the newest healthy snapshot; failing that,
@@ -72,13 +72,17 @@ create a fresh database. Anything damaged is moved aside, never deleted.
 commit the event reaches open browsers (Server-Sent Events), the replica and mirror schedulers, and
 the Redis Stream `sonatelle:events`. If Redis is away, events wait in the outbox and are sent later.
 
+For the consistency, failure and agent models in more depth, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 Also built in: access token (optional), rate limiting on writes, request size limits, strict
 security headers with a hashed CSP, request IDs, structured JSON logs, `/metrics` for Prometheus,
 `/api/health`, graceful shutdown that finishes backups first, and schema migrations.
 
-## Your notes are not lost
+## Backups and recovery
 
-Four layers, each independent of the others:
+Sonatelle protects against the common failures: a bad edit, a damaged database file, an agent that
+overwrites something. Protection against losing the machine itself depends on sending a copy
+somewhere else, which takes one setting (see the table below). The layers:
 
 1. **Snapshots.** A full, checked copy of the database every 30 minutes after changes, plus at
    start-up and shutdown. Kept: the newest 48, plus one a day for 30 days. Set `BACKUP_DIR` (or
@@ -89,10 +93,21 @@ Four layers, each independent of the others:
 3. **Note history** inside the app, with one-click restore.
 4. **Export** from Settings: one JSON file with everything. Import merges it back.
 
-Images live in `data/uploads` and are copied into the Markdown mirror's `files/` folder. Snapshots hold
-the database only, so keep `data/` itself backed up (the Docker volume) if you rely on images.
-
 The replica is a fifth, live copy, used automatically when the primary can't be read.
+
+**Images are not in snapshots.** They live in `data/uploads` and are copied into the Markdown
+mirror's `files/` folder, so a pushed git mirror is the one backup that carries both your notes and
+your images off the machine.
+
+| Layer | Survives a bad edit | Survives a damaged database | Survives losing the machine |
+| --- | --- | --- | --- |
+| Note history | Yes | No, it lives in the database | No |
+| Replica | No, it copies edits within seconds | Yes | No |
+| Snapshots | Yes, up to 30 days back | Yes | Only if `BACKUP_DIR` is a synced folder |
+| Git mirror | Yes, every commit | Yes | Only if `MIRROR_GIT_REMOTE` is set, and includes images |
+| Export | Yes, as of when you exported | Yes | If you keep the file elsewhere |
+
+For real protection, set `MIRROR_GIT_REMOTE`. It is the strongest single setting here.
 
 **Restore a snapshot** (stop the server first; the current database is kept aside):
 
@@ -131,20 +146,25 @@ Every choice here favours one person's notes being safe, fast and easy to run ov
 **SQLite over Postgres.** The whole library is one file. No database server to run, patch or tune;
 backups are file copies; full-text search comes built in (FTS5). The cost is one writer at a time,
 which is no cost at all for a personal notes app. If Sonatelle ever served a team, Postgres would be
-the move, and the service layer is the only place that would change.
+the move. Keeping database access behind the service layer limits how much of the app that touches,
+but storage, migrations, backups and recovery would all still need adapting.
 
 **A replica next to the primary.** A second copy of the database, refreshed a couple of seconds after
 writes. It gives an instant fallback for reads and for start-up if the primary file is damaged. The
-cost is double the disk for the database, which for text is small.
+costs are double the disk for the database, which for text is small, and a few seconds of lag: a read
+served from the replica may miss the very latest change. It sits on the same disk, so it guards
+against a damaged file, not a dead machine.
 
 **Redis, but optional.** Redis holds the shared cache and an event stream for anything that wants to
 follow changes. SQLite is already fast, so Redis earns its place mainly by keeping hot reads off the
-disk and giving outside consumers a durable log. Without `REDIS_URL` everything still works on the
+disk and giving outside consumers a bounded event log (the latest 10,000 or so changes, not a full
+history). Without `REDIS_URL` everything still works on the
 in-memory cache. If Redis falls over, a circuit breaker skips it rather than slowing every request.
 
 **Versioned cache keys instead of invalidation.** Keys carry the change number (`note:abc:s1042`), so
-a write never has to hunt down and delete stale entries. Readers simply ask for the new key. The cost
-is a few dead keys sitting in memory until their TTL ends, which is cheap.
+a write never has to hunt down and delete stale entries. Readers simply ask for the new key. This keeps
+the cache honest; it doesn't make the replica current, which is a separate property (see
+[ARCHITECTURE.md](ARCHITECTURE.md)). The cost is a few dead keys in memory until their TTL ends.
 
 **The outbox pattern.** A write and its event are saved in the same transaction, so a change can never
 happen without its notification, or the other way round. Events are sent after commit and retried if
@@ -185,6 +205,28 @@ Something that writes all day will grow forever unless it is told not to. Each s
 All of these limits can be changed in `.env` (see Settings below). Two things are left to you on
 purpose: emptying the Trash, and images that no note uses any more. Both are cheap to keep, and
 deleting them automatically is the kind of tidiness that loses something you wanted.
+
+### Operational guarantees
+
+What the design commits to today. These are documented behaviours, not measured benchmarks.
+
+| Property | Behaviour |
+| --- | --- |
+| Writes | One SQLite transaction per change, with its event recorded in the same transaction |
+| Start-up | Integrity check, then recovery from replica, snapshot or a fresh database. Damaged files are kept aside |
+| Reads | Cache, then primary, then replica. Replica reads may be a few seconds behind |
+| Cache | Versioned keys, TTL expiry, skipped automatically if Redis is unhealthy |
+| Events | Transactional outbox, retried until Redis accepts them. Bounded log, not full history |
+| Offline edits | Queued in the browser until the server is back |
+| Conflicts | Later save wins; the overwritten version is saved to history first |
+| Agent edits | Always saved to history before the change, and restorable in one click |
+| Snapshots | Every 30 minutes after changes, plus start-up and shutdown |
+| History | Up to 100 versions per note |
+| Images | 10 MB each, stored once per unique image |
+
+Not measured yet, and worth measuring before quoting numbers: search latency at P50 and P95, the
+largest library tested, time to recover from a damaged primary, and how long a change takes to reach
+another open browser.
 
 ### What it doesn't try to do
 

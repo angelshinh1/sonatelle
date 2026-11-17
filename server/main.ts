@@ -5,6 +5,7 @@ import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { apiRoutes, countRequests, metricsRoute } from './api.ts'
 import { requireAuth } from './auth.ts'
 import { Backups } from './backup.ts'
@@ -12,6 +13,7 @@ import { Cache } from './cache.ts'
 import { config } from './config.ts'
 import { openPrimary } from './db.ts'
 import { EventBus } from './events.ts'
+import { rateLimit } from './limits.ts'
 import { log } from './log.ts'
 import { buildMcpServer } from './mcp.ts'
 import { Mirror } from './mirror.ts'
@@ -96,7 +98,10 @@ app.route('/api', apiRoutes({ config, service, cache, bus, backups, mirror, reco
 app.route('/metrics', metricsRoute(config.token))
 
 // MCP over Streamable HTTP, stateless: a fresh server per request.
-app.all('/mcp', requireAuth(config.token), async (c) => {
+// Same size and rate limits as the app, so a runaway agent loop can't flood writes.
+const mcpLimit = rateLimit({ perSec: config.writeRatePerSec, burst: config.writeRatePerSec * 2, key: () => 'mcp', only: (m) => m === 'POST' })
+const mcpBody = bodyLimit({ maxSize: config.bodyLimitBytes, onError: (c) => c.json({ error: 'That is too big to save in one go' }, 413) })
+app.all('/mcp', requireAuth(config.token), mcpBody, mcpLimit, async (c) => {
   const server = buildMcpServer(service, config)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await server.connect(transport)
