@@ -5,3 +5,6 @@ dist
 *.tsbuildinfo
 data
 .env
+
+.claude/
+.vscode/
