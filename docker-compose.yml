@@ -14,6 +14,8 @@ services:
       REDIS_URL: redis://redis:6379
       SONATELLE_TOKEN: ${SONATELLE_TOKEN:-}
       MIRROR_GIT_REMOTE: ${MIRROR_GIT_REMOTE:-}
+      # For an SSH remote: which key and known_hosts git should use (see .env.example).
+      GIT_SSH_COMMAND: ${MIRROR_GIT_SSH_COMMAND:-ssh}
       BACKUP_DIR: /backups
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
