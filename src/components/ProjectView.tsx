@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAutosize } from '../lib/autosize'
 import { projectPath, subtreeIds, useLibrary, type NoteMeta, type Project } from '../data'
-import { useStore } from '../store'
 import * as act from '../actions'
 import { plural, relativeTime } from '../lib/text'
 import { MenuButton } from './Menu'
 import { openContextMenu } from './ContextMenu'
 import { TagChip } from './Tags'
 import { noteMenu } from '../noteMenu'
-import { dragNote, dragProject, projectMenu, useDrop } from './Sidebar'
+import { dragNote, dragProject, projectMenu, useDrop, NavButton } from './Sidebar'
 import * as I from './Icons'
 
 /** A project's own page: its name, what it's for, and everything inside it. */
 export function ProjectView({ project: p }: { project: Project }) {
   const lib = useLibrary()
-  const set = useStore((s) => s.set)
   const path = projectPath(lib.projects, p.parentId)
   const kids = lib.children.get(p.id) ?? []
   const notes = lib.notesIn.get(p.id) ?? []
@@ -27,9 +25,7 @@ export function ProjectView({ project: p }: { project: Project }) {
   return (
     <main className="pane">
       <div className="pane-bar">
-        <button className="icon-btn only-narrow" aria-label="Open library" onClick={() => set({ navOpen: true })}>
-          <I.Menu size={18} />
-        </button>
+        <NavButton />
         <span className="spacer" />
         <button
           className="icon-btn star"

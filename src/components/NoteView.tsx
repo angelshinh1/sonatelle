@@ -18,6 +18,7 @@ import { TagEditor } from './Tags'
 import { noteMenu } from '../noteMenu'
 import { COMMANDS, MOD } from '../editor/commands'
 import * as I from './Icons'
+import { NavButton } from './Sidebar'
 
 const SAVE_DELAY = 450
 
@@ -189,9 +190,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
   return (
     <main className="pane note-pane">
       <div className="pane-bar">
-        <button className="icon-btn only-narrow" aria-label="Open library" onClick={() => set({ navOpen: true })}>
-          <I.Menu size={18} />
-        </button>
+        <NavButton />
         <nav className="bar-crumbs" aria-label="Location">
           {path.map((p) => (
             <span key={p.id} className="crumb">

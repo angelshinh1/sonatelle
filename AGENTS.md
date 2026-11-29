@@ -71,7 +71,7 @@ Done (Sonatelle 2.0, November 2026):
 - **Look:** redesign on design tokens; Paper, Sage, Lavender, Midnight and Graphite palettes in light
   and dark; custom accent with contrast correction; font, size, width, spacing and density settings;
   focus mode with word count and typewriter scrolling.
-- **Organising:** tags with colours and a tag page (DB migration 2); sidebar with Recent, Starred,
+- **Organising:** sidebar can be hidden (panel icon or `Ctrl Shift \`, remembered); tags with colours and a tag page (DB migration 2); sidebar with Recent, Starred,
   Important, Projects, Tags, All notes, Trash; note context menu; search filters (project, tag, date)
   and recent searches.
 - **Data:** Markdown conventions for everything the editor makes (see README table); migration 3 turned

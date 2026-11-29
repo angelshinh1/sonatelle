@@ -29,6 +29,8 @@ tones in light and dark, calm serif reading, and agents that can write alongside
 **Organising**
 
 - **One sidebar.** Recent, Starred, Important, Projects, Tags, All notes and Trash, each collapsible.
+  Hide the whole sidebar with the panel icon at its top (or `Ctrl Shift \`); the same icon at the top
+  left of the page brings it back.
   Projects nest as deep as you like. Drag notes and projects to move them. Right-click a note for
   rename, duplicate, move, star, tags, copy link, export and trash.
 - **Tags** with colours, autocomplete and a page per tag.

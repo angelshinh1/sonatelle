@@ -58,6 +58,9 @@ function useShortcuts() {
         e.preventDefault()
         const sel = s.selection
         act.newNote(sel?.kind === 'project' ? sel.id : null)
+      } else if (mod && e.shiftKey && e.code === 'Backslash') {
+        e.preventDefault()
+        s.toggleSidebar()
       } else if (mod && e.key === '\\') {
         e.preventDefault()
         s.set({ focus: !s.focus })
@@ -94,7 +97,7 @@ function Shell() {
     document.title = label ? `${label} · Sonatelle` : 'Sonatelle'
   }, [label])
 
-  const cls = ['app', s.focus && 'focus', s.navOpen && 'nav-open', s.selection && 'has-note'].filter(Boolean).join(' ')
+  const cls = ['app', s.focus && 'focus', s.navOpen && 'nav-open', s.sidebarHidden && 'nav-hidden', s.selection && 'has-note'].filter(Boolean).join(' ')
   return (
     <div className={cls} style={{ '--sidebar-w': `${s.sidebarWidth}px` } as CSSProperties}>
       <Sidebar />

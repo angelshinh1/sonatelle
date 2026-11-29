@@ -1189,7 +1189,7 @@ button.tag-chip:hover {
 /* Empty pane */
 .welcome {
   width: min(520px, 100%);
-  margin: auto;
+  margin: 0 auto;
   padding: 40px 24px 12vh;
   text-align: center;
   color: var(--ink);
@@ -2019,12 +2019,30 @@ p.s-desc .kbd {
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
 
-.only-narrow {
+.only-narrow,
+.nav-btn {
   display: none;
+}
+.app.nav-hidden .nav-btn {
+  display: inline-grid;
+}
+.app.focus .nav-btn {
+  display: none;
+}
+/* Sidebar folded away on a wide screen. */
+@media (min-width: 861px) {
+  .app.nav-hidden {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+  .app.nav-hidden .sidebar,
+  .app.nav-hidden .resizer {
+    visibility: hidden;
+  }
 }
 
 @media (max-width: 860px) {
-  .only-narrow {
+  .only-narrow,
+  .nav-btn {
     display: inline-grid;
   }
   .app {

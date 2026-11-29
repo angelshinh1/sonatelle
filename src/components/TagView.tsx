@@ -1,25 +1,22 @@
 import { useLibrary, TAG_PALETTE } from '../data'
-import { useStore } from '../store'
 import * as act from '../actions'
 import { plural } from '../lib/text'
 import { MenuButton } from './Menu'
 import { NoteCard } from './ProjectView'
 import { chipStyle } from './Tags'
 import * as I from './Icons'
+import { NavButton } from './Sidebar'
 
 /** Every live note with one tag. */
 export function TagView({ name }: { name: string }) {
   const lib = useLibrary()
-  const set = useStore((s) => s.set)
   const info = lib.tags.get(name.toLowerCase())
   const notes = lib.live.filter((n) => n.tags.some((t) => t.toLowerCase() === name.toLowerCase()))
   const label = info?.name ?? name
   return (
     <main className="pane">
       <div className="pane-bar">
-        <button className="icon-btn only-narrow" aria-label="Open library" onClick={() => set({ navOpen: true })}>
-          <I.Menu size={18} />
-        </button>
+        <NavButton />
         <nav className="bar-crumbs" aria-label="Location">
           <span className="crumb-here">Tags</span>
         </nav>

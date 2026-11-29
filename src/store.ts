@@ -108,12 +108,15 @@ interface UiPersisted {
   selection: Selection
   expanded: Record<string, boolean>
   sidebarWidth: number
+  /** The sidebar folded away on wide screens. */
+  sidebarHidden: boolean
 }
 
 const defaultUi: UiPersisted = {
   selection: null,
   expanded: { [GROUPS.recent]: true, [GROUPS.starred]: true, [GROUPS.projects]: true, [GROUPS.tags]: true },
   sidebarWidth: SIDEBAR.default,
+  sidebarHidden: false,
 }
 
 interface State extends UiPersisted {
@@ -136,6 +139,8 @@ interface State extends UiPersisted {
   expand: (ids: string[]) => void
   setSettings: (patch: Partial<Settings>) => void
   openTag: (name: string) => void
+  /** Hides or shows the sidebar: folds it on wide screens, opens or closes the drawer on narrow ones. */
+  toggleSidebar: () => void
   set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark'>>) => void
 }
 
@@ -156,6 +161,10 @@ export const useStore = create<State>((set, get) => ({
   toggle: (id, open) => set({ expanded: { ...get().expanded, [id]: open ?? !get().expanded[id] } }),
   expand: (ids) => set({ expanded: { ...get().expanded, ...Object.fromEntries(ids.map((i) => [i, true])) } }),
   openTag: (name) => set({ selection: { kind: 'tag', id: name }, navOpen: false }),
+  toggleSidebar: () => {
+    if (window.matchMedia('(max-width: 860px)').matches) set({ navOpen: !get().navOpen })
+    else set({ sidebarHidden: !get().sidebarHidden })
+  },
   setSettings: (patch) => {
     const settings = { ...get().settings, ...patch }
     save(SETTINGS_KEY, settings)
@@ -164,7 +173,7 @@ export const useStore = create<State>((set, get) => ({
   set: (patch) => set(patch),
 }))
 
-useStore.subscribe((s) => save(UI_KEY, { selection: s.selection, expanded: s.expanded, sidebarWidth: s.sidebarWidth }))
+useStore.subscribe((s) => save(UI_KEY, { selection: s.selection, expanded: s.expanded, sidebarWidth: s.sidebarWidth, sidebarHidden: s.sidebarHidden }))
 
 /** The open note's id, if a note is what's open. */
 export const useNoteId = () => useStore((s) => (s.selection?.kind === 'note' ? s.selection.id : null))

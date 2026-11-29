@@ -345,6 +345,7 @@ const KEYS: [string, string[]][] = [
   ['Search', [MOD, 'K']],
   ['New note', [ALT, 'N']],
   ['Focus mode', [MOD, '\\']],
+  ['Show or hide the sidebar', [MOD, SHIFT, '\\']],
   ['Block menu', [MOD, '/']],
   ['Insert a block', ['/']],
   ['Link to a note', ['[[']],

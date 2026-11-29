@@ -5,7 +5,7 @@ import { unlock, useSync } from '../sync'
 import * as act from '../actions'
 import { NoteView } from './NoteView'
 import { NoteCard, ProjectView } from './ProjectView'
-import { Logo } from './Sidebar'
+import { Logo, NavButton } from './Sidebar'
 import { TagView } from './TagView'
 import * as I from './Icons'
 
@@ -32,11 +32,10 @@ function Welcome({ ready }: { ready: boolean }) {
   return (
     <main className="pane">
       <div className="pane-bar">
-        <button className="icon-btn only-narrow" aria-label="Open library" onClick={() => set({ navOpen: true })}>
-          <I.Menu size={18} />
-        </button>
+        <NavButton />
       </div>
       {ready && (
+        <div className="pane-scroll">
         <div className="welcome">
           <Logo size={44} />
           <h2>Sonatelle</h2>
@@ -59,6 +58,7 @@ function Welcome({ ready }: { ready: boolean }) {
               </div>
             </div>
           )}
+        </div>
         </div>
       )}
     </main>

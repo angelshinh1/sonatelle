@@ -384,6 +384,12 @@ export const Hash = (p: P) => (
   </Base>
 )
 export const Recent = Clock
+export const PanelLeft = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    <path d="M9.5 4.5v15" />
+  </Base>
+)
 export const Info = (p: P) => (
   <Base {...p}>
     <circle cx="12" cy="12" r="8.5" />

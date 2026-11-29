@@ -76,6 +76,16 @@ export function Logo({ size = 22 }: { size?: number }) {
   )
 }
 
+/** In a pane's top bar: brings the sidebar back when it is hidden (or opens the drawer on a phone). */
+export function NavButton() {
+  const toggle = useStore((s) => s.toggleSidebar)
+  return (
+    <button className="icon-btn nav-btn" aria-label="Show sidebar" title={`Show sidebar (${MOD} Shift \\)`} onClick={toggle}>
+      <I.PanelLeft size={18} />
+    </button>
+  )
+}
+
 export function Sidebar() {
   const lib = useLibrary()
   const set = useStore((s) => s.set)
@@ -95,6 +105,9 @@ export function Sidebar() {
         <Logo />
         <span className="brand-name">Sonatelle</span>
         <span className="spacer" />
+        <button className="icon-btn" aria-label="Hide sidebar" title={`Hide sidebar (${MOD} Shift \\)`} onClick={() => useStore.getState().toggleSidebar()}>
+          <I.PanelLeft size={17} />
+        </button>
         <button className="icon-btn new-btn" aria-label="New note" title="New note (Alt N)" onClick={() => act.newNote()}>
           <I.Edit size={17} />
         </button>
