@@ -14,6 +14,7 @@ import type { Cache } from './cache.ts'
 import type { Config } from './config.ts'
 import { rowToEvent, type EventBus } from './events.ts'
 import { rateLimit } from './limits.ts'
+import { unfurl } from './unfurl.ts'
 import { log } from './log.ts'
 import { inc, render } from './metrics.ts'
 import type { Mirror } from './mirror.ts'
@@ -215,6 +216,17 @@ export function apiRoutes(d: Deps) {
     if (!m || !existsSync(file)) throw new AppError(404, 'Image not found')
     const type = Object.entries(TYPES).find(([, e]) => e === m[1])![0]
     return c.body(readFileSync(file), 200, { 'Content-Type': type, 'Cache-Control': 'private, max-age=31536000, immutable' })
+  })
+
+  /* Link previews for bookmarks ---------------------------------- */
+
+  api.get('/unfurl', async (c) => {
+    const url = c.req.query('url') ?? ''
+    try {
+      return c.json(await unfurl(url))
+    } catch (e) {
+      throw new AppError(400, (e as Error).message || 'Could not read that page')
+    }
   })
 
   /* Backups ------------------------------------------------------- */

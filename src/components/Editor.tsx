@@ -6,6 +6,8 @@ import { extensions } from '../editor/extensions'
 import { IMAGE_TYPES, insertImages } from '../editor/upload'
 import { FormatBubble, ImageBubble, TableBubble } from '../editor/Toolbar'
 import { BlockHandle } from '../editor/BlockHandle'
+import { isUrl, makeBookmark } from '../editor/bookmark'
+import { toast } from './Dialogs'
 import { SuggestMenu } from '../editor/suggest'
 
 /** The rich-text editor for a note body (TipTap). */
@@ -43,7 +45,20 @@ export function Body({
         handleDOMEvents: { keydown: touch, mousedown: touch, paste: touch, drop: touch, cut: touch, focus: touch },
         attributes: { class: className, spellcheck: 'true', 'aria-label': 'Note body' },
         // Pasted or dropped image files are uploaded, then placed where they landed.
-        handlePaste: (_view, event) => !!ref.current && insertImages(ref.current, [...(event.clipboardData?.files ?? [])]),
+        handlePaste: (view, event) => {
+          const ed = ref.current
+          if (!ed) return false
+          if (insertImages(ed, [...(event.clipboardData?.files ?? [])])) return true
+          // A bare link pasted on an empty line can become a bookmark card, if wanted.
+          const text = event.clipboardData?.getData('text/plain') ?? ''
+          const $from = view.state.selection.$from
+          if (isUrl(text) && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0) {
+            const url = text.trim()
+            const pos = $from.pos
+            window.setTimeout(() => toast('Show this link as a bookmark?', { label: 'Make bookmark', run: () => void makeBookmark(ed, url, pos) }), 0)
+          }
+          return false
+        },
         handleDrop: (view, event, _slice, moved) => {
           if (moved || !ref.current) return false
           const files = [...((event as DragEvent).dataTransfer?.files ?? [])]

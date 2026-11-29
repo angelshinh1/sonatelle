@@ -61,11 +61,12 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     const onKey = () => setSpot(null)
     el.addEventListener('mousemove', onMove)
     el.addEventListener('mouseleave', onLeave)
-    editor.view.dom.addEventListener('keydown', onKey)
+    const view = editor.view.dom
+    view.addEventListener('keydown', onKey)
     return () => {
       el.removeEventListener('mousemove', onMove)
       el.removeEventListener('mouseleave', onLeave)
-      editor.view.dom.removeEventListener('keydown', onKey)
+      view.removeEventListener('keydown', onKey)
     }
   }, [editor, wrap, place, menu])
 
@@ -88,8 +89,10 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
       const r = el.getBoundingClientRect()
       setMenu({ anchor: new DOMRect(r.left, r.top, 0, Math.min(r.height, 28)), block })
     }
-    editor.view.dom.addEventListener('sonatelle:block-menu', onMenu)
-    return () => editor.view.dom.removeEventListener('sonatelle:block-menu', onMenu)
+    // Keep the element: the editor may be gone by the time this cleans up.
+    const view = editor.view.dom
+    view.addEventListener('sonatelle:block-menu', onMenu)
+    return () => view.removeEventListener('sonatelle:block-menu', onMenu)
   }, [editor])
 
   const onDragStart = (e: React.DragEvent) => {

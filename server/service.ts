@@ -370,7 +370,8 @@ export class Service {
 
       // History: keep the old words when someone else changes them, when the
       // writer was looking at an older version, or every few minutes of typing.
-      if (bodyChange && (cur.text.trim() || cur.title)) {
+      const hasBody = !!cur.text.trim() || (cur.content?.content ?? []).some((b) => b.type !== 'paragraph' || !!b.content?.length)
+      if (bodyChange && hasBody) {
         const last = repo.lastRevisionAt(this.db, id)
         const conflict = patch.baseVersion !== undefined && patch.baseVersion < cur.version
         const why = conflict ? 'conflict' : source === 'mcp' ? 'agent' : 'edit'

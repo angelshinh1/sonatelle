@@ -203,7 +203,8 @@ export function refresh(): Promise<void> {
   fetching = (async () => {
     try {
       const lib = await api<Library>('GET', '/library')
-      server = { ...lib, tagColors: lib.tagColors ?? {} }
+      // An older server sends no tags; treat that as none.
+      server = { ...lib, tagColors: lib.tagColors ?? {}, notes: lib.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
       useSync.setState({ status: 'online', ready: true, lastError: null })
       recompute()
       local.kv.put({ key: 'library', value: lib }).catch(() => {})

@@ -2089,7 +2089,10 @@ p.s-desc .kbd {
   .pane-bar {
     padding: 0 8px;
   }
-  .save-label {
+  .save-label,
+  .bar-crumbs .crumb,
+  .bar-sep,
+  .pane-bar .hide-focus[aria-label='Insert image'] {
     display: none;
   }
   .sheet {

@@ -15,6 +15,7 @@ export function Outline({ editor }: { editor: Editor | null }) {
   useEffect(() => {
     if (!editor) return
     const read = () =>
+      !editor.isDestroyed &&
       setHeads(
         [...editor.view.dom.querySelectorAll<HTMLElement>('h1, h2, h3')]
           .filter((el) => el.textContent?.trim())
@@ -29,7 +30,7 @@ export function Outline({ editor }: { editor: Editor | null }) {
 
   // Highlight the last heading that has scrolled past the top of the page.
   useEffect(() => {
-    const scroller = editor?.view.dom.closest('.pane-scroll')
+    const scroller = editor && !editor.isDestroyed ? editor.view.dom.closest('.pane-scroll') : null
     if (!scroller || !heads.length) return
     const onScroll = () => {
       const top = scroller.getBoundingClientRect().top + 120

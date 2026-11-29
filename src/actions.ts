@@ -22,9 +22,13 @@ export function openProject(id: string) {
   useStore.getState().openProject(id)
 }
 
+/** Blank notes created on this device and not opened yet: they need no body fetch. */
+export const freshNotes = new Set<string>()
+
 /** Starts a new note, inside a project or loose. */
 export function newNote(projectId: string | null = null, init: { title?: string } = {}) {
   const id = uid()
+  freshNotes.add(id)
   mutate({ kind: 'createNote', note: { id, projectId, title: init.title ?? '', starred: false, important: false, createdAt: Date.now() } })
   if (projectId) reveal({ projectId })
   else useStore.getState().expand([GROUPS.all])

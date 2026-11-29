@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Editor, Range } from '@tiptap/react'
 import { ask } from '../components/Dialogs'
+import { askBookmark } from './bookmark'
 import * as I from '../components/Icons'
 
 /** One insertable or convertible block, shared by the slash menu, block menu and toolbar. */
@@ -75,6 +76,17 @@ export const COMMANDS: BlockCommand[] = [
   { id: 'math-inline', label: 'Inline equation', desc: 'LaTeX inside a sentence', icon: <I.Sigma />, keywords: 'latex math formula katex $', hint: '$', run: (e, r) => void insertMath(e, false, r) },
   { id: 'math-block', label: 'Block equation', desc: 'A centred LaTeX formula', icon: <I.Sigma />, keywords: 'latex math formula katex display $$', hint: '$$', run: (e, r) => void insertMath(e, true, r) },
   { id: 'link', label: 'Link', desc: 'Link to a web page', icon: <I.Link />, keywords: 'url href web', run: (e, r) => void editLink(e, r) },
+  {
+    id: 'bookmark',
+    label: 'Bookmark',
+    desc: 'A web link as a card with a preview',
+    icon: <I.Bookmark />,
+    keywords: 'embed url preview card web',
+    run: (e, r) => {
+      if (r) e.chain().focus().deleteRange(r).run()
+      void askBookmark(e)
+    },
+  },
   {
     id: 'note-link',
     label: 'Link to a note',

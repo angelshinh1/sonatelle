@@ -26,7 +26,7 @@ function focusStart(ed: Editor) {
   ed.commands.setTextSelection(1)
   ed.view.focus()
 }
-const INSERTABLE = ['h1', 'h2', 'h3', 'todo', 'bullet', 'numbered', 'quote', 'callout', 'code', 'toggle', 'table', 'image', 'math-inline', 'math-block', 'divider']
+const INSERTABLE = ['h1', 'h2', 'h3', 'todo', 'bullet', 'numbered', 'quote', 'callout', 'code', 'toggle', 'table', 'image', 'bookmark', 'math-inline', 'math-block', 'divider']
 
 export function NoteView({ note }: { note: NoteMeta }) {
   const lib = useLibrary()
@@ -73,8 +73,8 @@ export function NoteView({ note }: { note: NoteMeta }) {
   // Load the body (from a waiting local save, the server, or the offline cache).
   useEffect(() => {
     let live = true
-    // A note made a moment ago on this device has no body anywhere yet: open it straight away.
-    if (note.version === 0 && !pendingBody(note.id)) {
+    // A blank note made a moment ago on this device has no body anywhere yet: open it straight away.
+    if (act.freshNotes.delete(note.id) && !pendingBody(note.id)) {
       setBody({ content: null, text: '' })
       setText('')
       return

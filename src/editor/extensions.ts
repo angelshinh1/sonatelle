@@ -16,6 +16,7 @@ import { ask } from '../components/Dialogs'
 import { Mentions } from '../lib/mentions'
 import { Callout, CodeBlock, SImage } from './nodes'
 import { Uploads } from './upload'
+import { Bookmark } from './bookmark'
 import { NoteLinks, SlashCommands } from './suggest'
 import { duplicateBlock, moveBlock } from './blocks'
 
@@ -113,6 +114,7 @@ export function extensions(get: () => Editor | null = () => null): AnyExtension[
     SImage,
     Callout,
     CodeBlock,
+    Bookmark,
     Details.configure({ persist: true, HTMLAttributes: { class: 'details' } }),
     DetailsSummary,
     DetailsContent,

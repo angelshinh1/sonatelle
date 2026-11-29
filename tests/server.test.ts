@@ -280,3 +280,15 @@ describe('mcp', () => {
     await client.close()
   })
 })
+
+describe('link previews', () => {
+  it('refuses private addresses and reads page metadata', async () => {
+    const { isPrivate, parseMeta, unfurl } = await import('../server/unfurl.ts')
+    for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.0.4', '172.20.0.1', '169.254.1.1', '::1', 'fd00::1', '::ffff:127.0.0.1', '100.100.1.1']) expect(isPrivate(ip)).toBe(true)
+    expect(isPrivate('93.184.216.34')).toBe(false)
+    await expect(unfurl('http://127.0.0.1:8787/')).rejects.toThrow()
+    await expect(unfurl('file:///etc/passwd')).rejects.toThrow()
+    const m = parseMeta('<head><title>Plain &amp; simple</title><meta property="og:description" content="A &quot;page&quot;"><meta property="og:image" content="/i.png"></head>', 'https://example.com/a')
+    expect(m).toEqual({ title: 'Plain & simple', description: 'A "page"', image: 'https://example.com/i.png' })
+  })
+})
