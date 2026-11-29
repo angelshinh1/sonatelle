@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state'
-import type { Node as PMNode } from '@tiptap/pm/model'
+import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model'
 
 /**
  * A "block" is what the handle grabs: a list item when inside a list (so one
@@ -77,4 +77,34 @@ export function focusBlock(editor: Editor, block: Block) {
   const inside = block.node.isAtom ? NodeSelection.create(editor.state.doc, block.pos) : TextSelection.near(editor.state.doc.resolve(block.pos + 1))
   editor.view.dispatch(editor.state.tr.setSelection(inside))
   editor.view.focus()
+}
+
+/**
+ * Moves a block to a boundary position (for touch dragging). A list item
+ * dropped outside a list gets a list of its own. Refuses any move that would
+ * lose content.
+ */
+export function moveBlockTo(editor: Editor, block: Block, target: number): boolean {
+  const { state } = editor
+  const end = block.pos + block.node.nodeSize
+  if (target >= block.pos && target <= end) return false
+  const tr = state.tr.delete(block.pos, end)
+  const at = tr.mapping.map(target)
+  try {
+    tr.replaceRange(at, at, new Slice(Fragment.from(block.node), 0, 0))
+  } catch {
+    return false
+  }
+  if (weight(tr.doc) !== weight(state.doc)) return false
+  editor.view.dispatch(tr.scrollIntoView())
+  return true
+}
+
+/** Text plus atoms (images, maths, dividers): equal before and after a move means nothing was dropped. */
+function weight(doc: PMNode) {
+  let n = 0
+  doc.descendants((node) => {
+    n += node.isText ? node.text!.length : node.isAtom ? 1 : 0
+  })
+  return n
 }

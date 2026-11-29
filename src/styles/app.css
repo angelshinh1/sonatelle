@@ -2136,3 +2136,11 @@ p.s-desc .kbd {
     scroll-behavior: auto !important;
   }
 }
+
+/* No keyboard on a phone: hide shortcut hints. */
+@media (hover: none) {
+  .menu-hint,
+  .suggest-hint {
+    display: none;
+  }
+}

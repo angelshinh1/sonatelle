@@ -827,10 +827,34 @@
 .editor-wrap.dragging .block-handle {
   opacity: 0;
 }
+/* Touch: the grip sits at the block's right edge, big enough for a finger. */
+.block-handle.touch {
+  transform: translate(-100%, -4px);
+  animation: none;
+}
+.block-handle.touch .bh-grip {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--ink-3);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--rule);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.editor-wrap.dragging .block-handle.touch {
+  opacity: 1;
+}
+.drop-line {
+  position: absolute;
+  z-index: 11;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
 @media (hover: none), (max-width: 640px) {
-  .block-handle {
-    display: none;
-  }
   .editor-wrap {
     margin-left: 0;
     padding-left: 0;
