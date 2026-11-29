@@ -48,7 +48,7 @@ Run all three (test, typecheck, build) before calling anything done.
 ## Testing against real data
 
 The owner's live instance is the Docker container `sonatelle-sonatelle-1` on `127.0.0.1:8787`, using
-`./data` (the real database) and reachable over Tailscale at `https://optiplex.taile25974.ts.net`.
+`./data` (the real database), and reachable from the owner's devices over Tailscale.
 
 - Never run dev servers or tests against `./data`, and never kill `node server/main.ts` by name (that
   can hit the container). Copy the database to a scratch folder and run on another port:
@@ -78,8 +78,8 @@ Done (Sonatelle 2.0, November 2026):
   agent-written `> **Title**` quotes into callouts, with history kept; export and import carry tags.
 - **MCP:** 16 tools, including `list_tags`, `get_revision`, and project and tag filters on search.
   Connected in Claude Code at user scope as `sonatelle`.
-- **Backups:** Markdown mirror pushes to the private repo `angelshinh1/sonatelle-backup` with a write
-  deploy key in `data/.ssh/`.
+- **Backups:** Markdown mirror pushes to a private GitHub repo (set in `.env`) with a write deploy key
+  in `data/.ssh/`.
 - **Fixes:** paragraphs could round-trip into quotes; double-escaped entities from Markdown; underline
   dropped in Markdown; confirmed changes briefly vanishing (lost focus on new notes); images splitting
   paragraphs; crash when a note changed remotely.
