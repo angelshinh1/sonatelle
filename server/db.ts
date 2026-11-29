@@ -2,6 +2,7 @@ import { DatabaseSync, backup } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { log } from './log.ts'
+import { upgradeCallouts, type DocNode } from '../shared/markdown.ts'
 
 /*
  * Storage: SQLite, in two files.
@@ -15,7 +16,9 @@ import { log } from './log.ts'
  * moved aside, never deleted.
  */
 
-const MIGRATIONS: string[] = [
+type Migration = string | ((db: DatabaseSync) => void)
+
+const MIGRATIONS: Migration[] = [
   /* 1 */ `
   CREATE TABLE projects (
     id          TEXT PRIMARY KEY,
@@ -70,6 +73,26 @@ const MIGRATIONS: string[] = [
 
   CREATE VIRTUAL TABLE notes_fts USING fts5(note_id UNINDEXED, title, text, tokenize = 'porter unicode61');
   `,
+  /* 2: tags on notes, and a colour per tag */ `
+  ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+  CREATE TABLE tags (
+    name  TEXT PRIMARY KEY COLLATE NOCASE,
+    color TEXT NOT NULL
+  );
+  `,
+  /* 3: agent-written "> **Title**" quotes become callouts. The old version goes to history first. */
+  (db) => {
+    const rows = db.prepare("SELECT * FROM notes WHERE content LIKE '%\"blockquote\"%'").all() as Record<string, unknown>[]
+    const now = Date.now()
+    for (const r of rows) {
+      const next = upgradeCallouts(JSON.parse(r.content as string) as DocNode)
+      if (!next) continue
+      db.prepare('INSERT INTO revisions (note_id, title, content, text, source, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(r.id as string, r.title as string, r.content as string, r.text as string, 'upgrade', now)
+      db.prepare('UPDATE notes SET content = ?, version = version + 1 WHERE id = ?').run(JSON.stringify(next), r.id as string)
+      // An event moves the note's cache key on, so no cache serves the old version.
+      db.prepare('INSERT INTO events (type, entity, entity_id, source, created_at) VALUES (?, ?, ?, ?, ?)').run('note.updated', 'note', r.id as string, 'system', now)
+    }
+  },
 ]
 
 function migrate(db: DatabaseSync) {
@@ -77,7 +100,9 @@ function migrate(db: DatabaseSync) {
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.exec('BEGIN')
     try {
-      db.exec(MIGRATIONS[v])
+      const m = MIGRATIONS[v]
+      if (typeof m === 'string') db.exec(m)
+      else m(db)
       db.exec(`PRAGMA user_version = ${v + 1}`)
       db.exec('COMMIT')
       log.info({ version: v + 1 }, 'database migrated')

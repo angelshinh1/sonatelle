@@ -83,7 +83,7 @@ export function applyOp(d: Data, op: Op): Data {
       return {
         ...d,
         notes: [
-          { ...op.note, excerpt: '', words: 0, updatedAt: op.note.createdAt, deletedAt: null, version: 0 },
+          { tags: [], ...op.note, excerpt: '', words: 0, updatedAt: op.note.createdAt, deletedAt: null, version: 0 },
           ...d.notes,
         ],
       }

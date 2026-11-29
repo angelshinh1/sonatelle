@@ -27,6 +27,7 @@ export interface NotePatch {
   projectId?: string | null
   starred?: boolean
   important?: boolean
+  tags?: string[]
   /** The version the writer last saw. A mismatch keeps the other version in history. */
   baseVersion?: number
 }
@@ -39,6 +40,22 @@ export interface ProjectPatch {
 }
 
 const clean = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max)
+
+/** Tags: trimmed, no "#", no duplicates (ignoring case), at most 20 of 40 characters. */
+export function cleanTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of tags) {
+    const t = clean(String(raw ?? ''), 40).replace(/^#+/, '').trim()
+    if (!t || seen.has(t.toLowerCase())) continue
+    seen.add(t.toLowerCase())
+    out.push(t)
+  }
+  return out.slice(0, 20)
+}
+
+const COLOR = /^(#[0-9a-f]{3,8}|[a-z]+)$/i
 
 export class Service {
   private seq = 0
@@ -111,7 +128,7 @@ export class Service {
   library(): Promise<Library> {
     const seq = this.seq
     return this.cache.read<Library>(`lib:s${seq}`, () =>
-      this.readDb('library', (db) => ({ seq, projects: repo.listProjects(db), notes: repo.listNoteMeta(db) })),
+      this.readDb('library', (db) => ({ seq, projects: repo.listProjects(db), notes: repo.listNoteMeta(db), tagColors: repo.listTagColors(db) })),
     ) as Promise<Library>
   }
 
@@ -140,6 +157,22 @@ export class Service {
     // Title matches the FTS index may rank low: lift exact title hits to the top.
     const ql = q.trim().toLowerCase()
     return out.sort((a, b) => Number(b.title.toLowerCase().includes(ql)) - Number(a.title.toLowerCase().includes(ql)))
+  }
+
+  async backlinks(id: string): Promise<NoteMeta[]> {
+    const ids = this.readDb('backlinks', (db) => repo.backlinks(db, id))
+    const byId = new Map((await this.library()).notes.map((n) => [n.id, n]))
+    return ids.map((i) => byId.get(i)).filter((n): n is NoteMeta => !!n)
+  }
+
+  setTagColor(name: string, color: string | null, source: string) {
+    const tag = cleanTags([name])[0]
+    if (!tag) throw new AppError(400, 'A tag needs a name')
+    if (color && !COLOR.test(color)) throw new AppError(400, 'Colours are hex codes like #a1b2c3')
+    this.write(source, (emit) => {
+      repo.setTagColor(this.db, tag, color)
+      emit('tag.updated', 'library', tag.toLowerCase())
+    })
   }
 
   revisions(noteId: string) {
@@ -283,7 +316,7 @@ export class Service {
   }
 
   createNote(
-    input: { id?: string; title?: string; content?: DocNode | null; markdown?: string; projectId?: string | null; starred?: boolean; important?: boolean; createdAt?: number },
+    input: { id?: string; title?: string; content?: DocNode | null; markdown?: string; projectId?: string | null; starred?: boolean; important?: boolean; tags?: string[]; createdAt?: number },
     source: string,
   ): Note {
     return this.write(source, (emit) => {
@@ -303,6 +336,7 @@ export class Service {
         projectId: input.projectId ?? null,
         starred: !!input.starred,
         important: !!input.important,
+        tags: cleanTags(input.tags),
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -332,6 +366,7 @@ export class Service {
       }
       if (patch.starred !== undefined) next.starred = patch.starred
       if (patch.important !== undefined) next.important = patch.important
+      if (patch.tags !== undefined) next.tags = cleanTags(patch.tags)
 
       // History: keep the old words when someone else changes them, when the
       // writer was looking at an older version, or every few minutes of typing.
@@ -420,7 +455,8 @@ export class Service {
 
   exportAll() {
     const { projects, notes } = this.everything()
-    return { app: 'sonatelle', version: 2, exportedAt: new Date().toISOString(), projects, notes }
+    const tags = Object.entries(repo.listTagColors(this.db)).map(([name, color]) => ({ name, color }))
+    return { app: 'sonatelle', version: 2, exportedAt: new Date().toISOString(), projects, notes, tags }
   }
 
   /**
@@ -469,6 +505,7 @@ export class Service {
           projectId: (raw.projectId as string | null) ?? null,
           starred: !!raw.starred,
           important: !!raw.important,
+          tags: cleanTags(raw.tags),
           createdAt: Number(raw.createdAt) || Date.now(),
           updatedAt: Number(raw.updatedAt) || Date.now(),
           deletedAt: raw.deletedAt == null ? null : Number(raw.deletedAt),
@@ -476,6 +513,12 @@ export class Service {
         })
         notes++
       }
+      if (Array.isArray(d.tags))
+        for (const t of d.tags as { name?: unknown; color?: unknown }[]) {
+          const name = cleanTags([t?.name])[0]
+          const known = repo.listTagColors(this.db)
+          if (name && typeof t.color === 'string' && COLOR.test(t.color) && !known[name.toLowerCase()]) repo.setTagColor(this.db, name, t.color)
+        }
       emit('library.imported', 'library', '*')
       return { projects, notes }
     })

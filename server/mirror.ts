@@ -34,6 +34,7 @@ function frontMatter(n: Note, path: string) {
     path ? `project: "${path.replace(/"/g, '\\"')}"` : null,
     n.starred ? 'starred: true' : null,
     n.important ? 'important: true' : null,
+    n.tags?.length ? `tags: [${n.tags.map((t) => JSON.stringify(t)).join(', ')}]` : null,
     `created: ${new Date(n.createdAt).toISOString()}`,
     `updated: ${new Date(n.updatedAt).toISOString()}`,
     '---',

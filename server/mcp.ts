@@ -39,6 +39,7 @@ const noteLine = (lib: Library, n: NoteMeta) => ({
   projectId: n.projectId,
   starred: n.starred,
   important: n.important,
+  tags: n.tags,
   words: n.words,
   updated: new Date(n.updatedAt).toISOString(),
   ...(n.deletedAt ? { inTrash: true } : {}),
@@ -73,8 +74,14 @@ export function buildMcpServer(svc: Service, config: Config) {
         'Use list_projects or search_notes to find things, get_note to read one as Markdown, and ' +
         'create_note / update_note to write. Prefer append_markdown when adding to a note, so you do not ' +
         'rewrite what the person wrote. Projects can be referenced by id or by path like "Guitar / Songs". ' +
-        'Markdown supports headings, lists, checklists (- [ ]), quotes, code, ==highlight==, GitHub-style tables ' +
-        '(a header row, then | --- | under it) and images as ![alt](https://...).',
+        'Markdown supports headings, lists, checklists (- [ ]), code, ==highlight==, GitHub-style tables ' +
+        '(a header row, then | --- | under it), images as ![alt](https://...) and LaTeX as $inline$ or $$ block $$. ' +
+        'For a highlighted aside (a key point, a warning, a tip) use a callout: "> [!NOTE]", "> [!TIP]", "> [!WARNING]", ' +
+        '"> [!IMPORTANT]" or "> [!SUCCESS]" on the first line, then the body on "> " lines. Use a plain "> " quote only for ' +
+        'words someone actually said or wrote. Collapsible sections are <details><summary>Title</summary> ... </details>. ' +
+        'Link to another note with [Its title](sonatelle:note/<id>). Text colour, underline and similar styling appear as ' +
+        'inline HTML (<span style="color: ...">, <u>); keep it when rewriting a note so the formatting survives. ' +
+        'Lines like <!-- sonatelle {...} --> hold layout (image size, alignment) for the block after them; keep them too.',
     },
   )
 
@@ -208,12 +215,13 @@ export function buildMcpServer(svc: Service, config: Config) {
         project: z.string().optional().describe('Project id or path. Use "none" for notes outside any project.'),
         starred: z.boolean().optional(),
         important: z.boolean().optional(),
+        tag: z.string().optional().describe('Only notes with this tag'),
         includeTrash: z.boolean().optional(),
         limit: z.number().int().min(1).max(200).optional(),
       },
       annotations: ro,
     },
-    ({ project, starred, important, includeTrash, limit }) =>
+    ({ project, starred, important, tag, includeTrash, limit }) =>
       guard(async () => {
         const lib = await svc.library()
         let pid: string | null | undefined
@@ -228,6 +236,7 @@ export function buildMcpServer(svc: Service, config: Config) {
           .filter((n) => (pid === undefined ? true : n.projectId === pid))
           .filter((n) => (starred === undefined ? true : n.starred === starred))
           .filter((n) => (important === undefined ? true : n.important === important))
+          .filter((n) => (tag === undefined ? true : n.tags.some((t) => t.toLowerCase() === tag.replace(/^#/, '').toLowerCase())))
           .slice(0, limit ?? 50)
         return json(list.map((n) => noteLine(lib, n)))
       }),
@@ -256,8 +265,9 @@ export function buildMcpServer(svc: Service, config: Config) {
       guard(async () => {
         const lib = await svc.library()
         const n = await svc.note(id)
-        const meta = noteLine(lib, n)
-        return text(`---\n${Object.entries(meta).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n# ${n.title || 'Untitled'}\n\n${toMarkdown(n.content)}`)
+        const links = await svc.backlinks(id)
+        const meta = { ...noteLine(lib, n), tags: n.tags.join(', ') || null, linkedFrom: links.map((l) => `${l.title || 'Untitled'} (${l.id})`).join('; ') || null }
+        return text(`---\n${Object.entries(meta).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n# ${n.title || 'Untitled'}\n\n${toMarkdown(n.content)}`)
       }),
   )
 
@@ -272,15 +282,16 @@ export function buildMcpServer(svc: Service, config: Config) {
         project: z.string().optional().describe('Project id or path. Omit to leave the note outside any project.'),
         starred: z.boolean().optional(),
         important: z.boolean().optional(),
+        tags: z.array(z.string().max(40)).max(20).optional(),
       },
       annotations: rw,
     },
-    ({ title, markdown, project, starred, important }) =>
+    ({ title, markdown, project, starred, important, tags }) =>
       guard(async () => {
         const lib = await svc.library()
         const p = project ? resolveProject(lib, project) : undefined
         if (project && !p) throw new AppError(404, `No project matches "${project}". Create it first with create_project.`)
-        const n = svc.createNote({ title, markdown, projectId: p?.id ?? null, starred, important }, SOURCE)
+        const n = svc.createNote({ title, markdown, projectId: p?.id ?? null, starred, important, tags }, SOURCE)
         return json({ created: { id: n.id, title: n.title, project: p ? pathOf(lib, p.id) : null } })
       }),
   )
@@ -300,10 +311,11 @@ export function buildMcpServer(svc: Service, config: Config) {
         project: z.string().optional().describe('Move to this project id or path; "none" for no project'),
         starred: z.boolean().optional(),
         important: z.boolean().optional(),
+        tags: z.array(z.string().max(40)).max(20).optional().describe('Replaces the note tags'),
       },
       annotations: rw,
     },
-    ({ id, title, markdown, append_markdown, project, starred, important }) =>
+    ({ id, title, markdown, append_markdown, project, starred, important, tags }) =>
       guard(async () => {
         if (markdown !== undefined && append_markdown !== undefined) throw new AppError(400, 'Use markdown or append_markdown, not both')
         const lib = await svc.library()
@@ -324,7 +336,7 @@ export function buildMcpServer(svc: Service, config: Config) {
           const base = (cur.content?.content ?? []).filter((b, i, a) => !(i === a.length - 1 && b.type === 'paragraph' && !b.content?.length))
           content = { type: 'doc', content: [...base, ...add] }
         }
-        const n = svc.updateNote(id, { title, content, projectId, starred, important }, SOURCE)
+        const n = svc.updateNote(id, { title, content, projectId, starred, important, tags }, SOURCE)
         return json({ updated: { id: n.id, title: n.title, words: n.words, version: n.version } })
       }),
   )

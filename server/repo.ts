@@ -48,10 +48,20 @@ const toMeta = (r: Row): NoteMeta => {
     projectId: (r.project_id as string | null) ?? null,
     starred: !!r.starred,
     important: !!r.important,
+    tags: parseTags(r.tags),
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
     deletedAt: r.deleted_at == null ? null : Number(r.deleted_at),
     version: Number(r.version),
+  }
+}
+
+function parseTags(v: unknown): string[] {
+  try {
+    const t = JSON.parse(String(v ?? '[]'))
+    return Array.isArray(t) ? t.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
   }
 }
 
@@ -72,7 +82,7 @@ export function listProjects(db: DatabaseSync): Project[] {
 export function listNoteMeta(db: DatabaseSync): NoteMeta[] {
   return (
     db
-      .prepare('SELECT id, title, text, project_id, starred, important, created_at, updated_at, deleted_at, version FROM notes ORDER BY updated_at DESC')
+      .prepare('SELECT id, title, text, project_id, starred, important, tags, created_at, updated_at, deleted_at, version FROM notes ORDER BY updated_at DESC')
       .all() as Row[]
   ).map(toMeta)
 }
@@ -85,6 +95,22 @@ export function getProject(db: DatabaseSync, id: string): Project | null {
 export function getNote(db: DatabaseSync, id: string): Note | null {
   const r = db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as Row | undefined
   return r ? toNote(r) : null
+}
+
+export function listTagColors(db: DatabaseSync): Record<string, string> {
+  return Object.fromEntries((db.prepare('SELECT name, color FROM tags').all() as Row[]).map((r) => [String(r.name).toLowerCase(), r.color as string]))
+}
+
+export function setTagColor(db: DatabaseSync, name: string, color: string | null) {
+  if (color) db.prepare('INSERT INTO tags (name, color) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET color = excluded.color').run(name, color)
+  else db.prepare('DELETE FROM tags WHERE name = ?').run(name)
+}
+
+/** Live notes whose body links to this one. */
+export function backlinks(db: DatabaseSync, id: string): string[] {
+  return (db.prepare('SELECT id FROM notes WHERE deleted_at IS NULL AND id != ? AND instr(content, ?) > 0 ORDER BY updated_at DESC').all(id, `sonatelle:note/${id}`) as Row[]).map(
+    (r) => r.id as string,
+  )
 }
 
 export function maxSeq(db: DatabaseSync): number {
@@ -192,10 +218,10 @@ export function deleteProjectRows(db: DatabaseSync, ids: string[]) {
 
 export function upsertNote(db: DatabaseSync, n: Note) {
   db.prepare(
-    `INSERT INTO notes (id, title, text, content, project_id, starred, important, created_at, updated_at, deleted_at, version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO notes (id, title, text, content, project_id, starred, important, tags, created_at, updated_at, deleted_at, version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET title = excluded.title, text = excluded.text, content = excluded.content,
-       project_id = excluded.project_id, starred = excluded.starred, important = excluded.important,
+       project_id = excluded.project_id, starred = excluded.starred, important = excluded.important, tags = excluded.tags,
        updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, version = excluded.version`,
   ).run(
     n.id,
@@ -205,6 +231,7 @@ export function upsertNote(db: DatabaseSync, n: Note) {
     n.projectId,
     n.starred ? 1 : 0,
     n.important ? 1 : 0,
+    JSON.stringify(n.tags ?? []),
     n.createdAt,
     n.updatedAt,
     n.deletedAt,
@@ -246,5 +273,5 @@ export function pruneEvents(db: DatabaseSync, keep = 20_000) {
 }
 
 export function clearAll(db: DatabaseSync) {
-  db.exec('DELETE FROM projects; DELETE FROM notes; DELETE FROM notes_fts; DELETE FROM revisions;')
+  db.exec('DELETE FROM projects; DELETE FROM notes; DELETE FROM notes_fts; DELETE FROM revisions; DELETE FROM tags;')
 }

@@ -34,6 +34,8 @@ export interface Deps {
 const doc = z.custom<DocNode>((v) => !!v && typeof v === 'object' && (v as DocNode).type === 'doc', 'content must be an editor document')
 const id = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/)
 
+const tags = z.array(z.string().max(60)).max(30)
+
 const ProjectCreate = z.object({
   id: id.optional(),
   name: z.string().min(1).max(200),
@@ -55,6 +57,7 @@ const NoteCreate = z.object({
   projectId: id.nullable().optional(),
   starred: z.boolean().optional(),
   important: z.boolean().optional(),
+  tags: tags.optional(),
 })
 const NotePatch = z.object({
   title: z.string().max(400).optional(),
@@ -62,6 +65,7 @@ const NotePatch = z.object({
   projectId: id.nullable().optional(),
   starred: z.boolean().optional(),
   important: z.boolean().optional(),
+  tags: tags.optional(),
   baseVersion: z.number().int().optional(),
 })
 
@@ -175,6 +179,13 @@ export function apiRoutes(d: Deps) {
     return c.body(null, 204)
   })
   api.delete('/trash', (c) => c.json({ deleted: svc.emptyTrash(sourceOf(c)) }))
+
+  api.get('/notes/:id/backlinks', async (c) => c.json(await svc.backlinks(c.req.param('id'))))
+  api.put('/tags/:name', async (c) => {
+    const { color } = z.object({ color: z.string().max(40).nullable() }).parse(await c.req.json())
+    svc.setTagColor(decodeURIComponent(c.req.param('name')), color, sourceOf(c))
+    return c.body(null, 204)
+  })
 
   api.get('/notes/:id/revisions', (c) => c.json(svc.revisions(c.req.param('id'))))
   api.get('/revisions/:rid', (c) => c.json(svc.revision(Number(c.req.param('rid')))))

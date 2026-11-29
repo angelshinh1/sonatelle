@@ -22,6 +22,7 @@ export interface NoteMeta {
   projectId: string | null
   starred: boolean
   important: boolean
+  tags: string[]
   createdAt: number
   updatedAt: number
   deletedAt: number | null
@@ -38,6 +39,8 @@ export interface Library {
   seq: number
   projects: Project[]
   notes: NoteMeta[]
+  /** Colour per tag name (lower case). Tags without one get a default. */
+  tagColors: Record<string, string>
 }
 
 export interface Revision {
@@ -59,6 +62,7 @@ export type EventType =
   | 'note.restored'
   | 'note.deleted'
   | 'library.imported'
+  | 'tag.updated'
 
 export interface ChangeEvent {
   seq: number

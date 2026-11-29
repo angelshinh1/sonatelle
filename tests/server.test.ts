@@ -199,3 +199,84 @@ describe('snapshots', () => {
     expect(existsSync(join(dir, 'snaps'))).toBe(true)
   }, 15_000)
 })
+
+describe('tags and links', () => {
+  it('stores tags, cleans them, and keeps tag colours', async () => {
+    const { svc } = boot()
+    const n = svc.createNote({ title: 'a', tags: ['#Uni', 'uni', ' ml ', ''] }, 't')
+    expect(n.tags).toEqual(['Uni', 'ml'])
+    svc.updateNote(n.id, { tags: ['ml'] }, 't')
+    svc.setTagColor('ml', '#dbeddb', 't')
+    const lib = await svc.library()
+    expect(lib.notes[0].tags).toEqual(['ml'])
+    expect(lib.tagColors).toEqual({ ml: '#dbeddb' })
+    expect(() => svc.setTagColor('ml', 'url(javascript:x)', 't')).toThrow(AppError)
+    const exp = svc.exportAll()
+    expect(exp.tags).toEqual([{ name: 'ml', color: '#dbeddb' }])
+  })
+
+  it('finds backlinks', async () => {
+    const { svc } = boot()
+    const target = svc.createNote({ title: 'Target' }, 't')
+    const from = svc.createNote({ title: 'From', markdown: `See [Target](sonatelle:note/${target.id}).` }, 't')
+    svc.createNote({ title: 'Unrelated', markdown: 'nothing' }, 't')
+    expect((await svc.backlinks(target.id)).map((n) => n.id)).toEqual([from.id])
+    svc.trashNote(from.id, 't')
+    expect(await svc.backlinks(target.id)).toEqual([])
+  })
+})
+
+describe('migrations', () => {
+  it('turns agent-written quote callouts into callouts and keeps the old version in history', async () => {
+    const { svc, opened } = boot()
+    const n = svc.createNote({ title: 'Session', markdown: '> **Exam scope**\n>\n> Not in the exam.\n\n> A real quote.' }, 'mcp')
+    // Pretend this database predates the migration.
+    opened.db.exec('PRAGMA user_version = 2')
+    opened.db.close()
+    const again = boot()
+    const note = await again.svc.note(n.id)
+    expect(note.content!.content!.map((b) => b.type)).toEqual(['callout', 'blockquote'])
+    expect(note.text).toContain('Not in the exam.')
+    expect(again.svc.revisions(n.id)[0].source).toBe('upgrade')
+  })
+})
+
+describe('mcp', () => {
+  it('reads, writes and appends rich Markdown through the real protocol', async () => {
+    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+    const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js')
+    const { buildMcpServer } = await import('../server/mcp.ts')
+    const { svc } = boot()
+    const server = buildMcpServer(svc, { version: 'test' } as never)
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(a)
+    const client = new Client({ name: 't', version: '1' })
+    await client.connect(b)
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean }
+      expect(r.isError).toBeFalsy()
+      return r.content[0].text
+    }
+
+    const md = '> [!TIP]\n> Use $e^{i\\pi} + 1 = 0$.\n\n$$\n\\int_0^1 x\\,dx\n$$\n\n<u>under</u> and <span style="color: #e03e3e">red</span>'
+    const created = JSON.parse(await call('create_note', { title: 'Maths', markdown: md, tags: ['uni'] }))
+    const id = created.created.id
+    const note = await svc.note(id)
+    expect(note.content!.content!.map((x) => x.type)).toEqual(['callout', 'blockMath', 'paragraph'])
+    expect(note.tags).toEqual(['uni'])
+
+    await call('update_note', { id, append_markdown: '- [ ] later' })
+    const read = await call('get_note', { id })
+    expect(read).toContain('tags: uni')
+    expect(read).toContain(md)
+    expect(read).toContain('- [ ] later')
+
+    const listed = JSON.parse(await call('list_notes', { tag: 'UNI' }))
+    expect(listed.map((n: { id: string }) => n.id)).toEqual([id])
+    const revs = JSON.parse(await call('list_revisions', { id }))
+    expect(revs[0].reason).toBe('agent')
+    await call('restore_revision', { id, revisionId: revs[0].revisionId })
+    expect(await call('get_note', { id })).not.toContain('later')
+    await client.close()
+  })
+})
