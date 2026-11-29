@@ -69,5 +69,8 @@ Migrations run in order at start-up, each in its own transaction, and are record
 quote blocks that agents wrote as callouts (a bold title line, then the body) into callout blocks;
 each changed note's previous version is saved to history first, tagged `upgrade`, and real quotes are
 left alone. Nothing is deleted.
+- **Tools.** Projects (list, get, create, update, delete), notes (list, search, get, create, update,
+  trash, restore), tags (list) and history (list, read, restore). Search and lists filter by project
+  and tag; `get_note` also lists the notes that link to it.
 - **Permissions.** One token grants full access. Tools are annotated as read-only or destructive, so
   an MCP client can ask before running the risky ones.

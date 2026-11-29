@@ -8,6 +8,8 @@ tones in light and dark, calm serif reading, and agents that can write alongside
 - **Blocks.** Hover any paragraph, heading, image, table or list item for a `+` and a grip. Drag the
   grip to move it (one checklist item moves on its own), click it for Turn into, Duplicate, Move and
   Delete. From the keyboard: `Ctrl /` for the block menu, `Alt Shift ↑ ↓` to move, `Ctrl D` to duplicate.
+  On a phone, tap into a block and a grip appears at its right edge: hold and drag it to move the
+  block, or tap it for the same menu.
 - **Type `/`** for any block: headings, lists, checklists, quotes, callouts, code, tables, images,
   equations, collapsible sections, bookmarks, links. Type to filter, arrows and Enter to pick.
 - **Select text** for a toolbar: bold, italic, underline, strike, code, links, text colour and
@@ -20,7 +22,9 @@ tones in light and dark, calm serif reading, and agents that can write alongside
 - **Callouts** (note, tip, warning, important, success), **collapsible sections**, **code blocks** with
   highlighting, a language picker and copy, **tables** with resizable columns and a row and column bar.
 - **Links between notes.** Type `[[` to link another note (or create one). A note shows what links to it.
-- **Focus mode** with `Ctrl \`: just the page, an optional word count and typewriter scrolling.
+- **Focus mode** with `Ctrl \` (or the expand icon): just the page and an optional word count. `Esc`
+  leaves it. Turn on **typewriter scrolling** in Settings, Writing, and in focus mode the line you are
+  typing stays near the middle of the screen while the page moves up beneath it.
 
 **Organising**
 
@@ -52,7 +56,7 @@ Open http://localhost:5173. The API runs on port 8787 behind it. Data goes in `.
 A new library starts with sample Guitar and Red Dead projects; delete them whenever you like.
 
 ```bash
-npm test            # server tests: recovery, cache, history, search, import
+npm test            # Markdown round trips, recovery, cache, history, search, import, migrations, MCP
 npm run typecheck
 npm run build && npm start   # production: one process on http://127.0.0.1:8787
 ```
@@ -138,9 +142,28 @@ For real protection, set `MIRROR_GIT_REMOTE`. It is the strongest single setting
 npm run restore -- data/backups/sonatelle-20261115-0930.db
 ```
 
-To set up the git remote: create an empty **private** GitHub repo, make a fine-grained token limited
-to that one repo with *Contents: read and write*, and set
-`MIRROR_GIT_REMOTE=https://x-access-token:<token>@github.com/<you>/sonatelle-backup.git` in `.env`.
+To set up the git remote, create an empty **private** GitHub repo, then pick one:
+
+- **SSH deploy key (recommended).** A key that can write to that one repo and nothing else:
+
+  ```bash
+  mkdir -p data/.ssh && ssh-keygen -t ed25519 -N "" -C sonatelle-mirror -f data/.ssh/mirror_ed25519
+  ssh-keyscan -t ed25519 github.com > data/.ssh/known_hosts   # check it shows GitHub's published fingerprint
+  gh repo deploy-key add data/.ssh/mirror_ed25519.pub -R <you>/sonatelle-backup --allow-write
+  ```
+
+  Then in `.env`:
+
+  ```bash
+  MIRROR_GIT_REMOTE=git@github.com:<you>/sonatelle-backup.git
+  MIRROR_GIT_SSH_COMMAND=ssh -i /data/.ssh/mirror_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/data/.ssh/known_hosts
+  ```
+
+- **HTTPS token.** A fine-grained token limited to that repo with *Contents: read and write*, and
+  `MIRROR_GIT_REMOTE=https://x-access-token:<token>@github.com/<you>/sonatelle-backup.git` in `.env`.
+
+Run `docker compose up -d` to apply it. The mirror pushes after the next change; Settings, Backups and
+data shows an error if a push fails.
 
 ## Agents (MCP)
 
@@ -176,10 +199,13 @@ are not kept.
 Claude Code:
 
 ```bash
-claude mcp add --transport http sonatelle http://localhost:8787/mcp
+claude mcp add --transport http --scope user sonatelle http://localhost:8787/mcp \
+  --header "Authorization: Bearer <token>"
 ```
 
-With an access token set, add `--header "Authorization: Bearer <token>"`. Clients that only run
+`--scope user` makes it available in every folder. Leave out the header if no token is set. From
+another device on your tailnet, use `https://<machine-name>.<tailnet>.ts.net/mcp` instead. Check it
+with `claude mcp list`. Clients that only run
 local (stdio) servers can bridge with the community `mcp-remote` package:
 `npx mcp-remote http://localhost:8787/mcp --header "Authorization: Bearer <token>"`.
 
@@ -351,6 +377,7 @@ WantedBy=default.target
 | `BACKUP_DIR` | `data/backups` | Where snapshots go. |
 | `SNAPSHOT_EVERY_MIN` | `30` | Snapshot interval after changes. |
 | `MIRROR_GIT_REMOTE` | none | Private git repo to push the Markdown mirror to. |
+| `MIRROR_GIT_SSH_COMMAND` | `ssh` | How git connects for an SSH remote (key and known hosts). |
 | `MIRROR` | on | `off` disables the Markdown mirror. |
 | `LOG_LEVEL` | `info` | `debug` logs every read. Pipe through `npx pino-pretty` to read. |
 
