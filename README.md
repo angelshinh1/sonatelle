@@ -146,8 +146,8 @@ to that one repo with *Contents: read and write*, and set
 
 The server speaks MCP over Streamable HTTP at `/mcp`. Tools: `list_projects`, `get_project`,
 `create_project`, `update_project`, `delete_project`, `list_notes`, `search_notes`, `get_note`,
-`create_note`, `update_note` (replace or `append_markdown`), `trash_note`, `restore_note`,
-`list_revisions`, `restore_revision`. Agents read and write Markdown. Projects can be named by
+`create_note`, `update_note` (replace or `append_markdown`), `trash_note`, `restore_note`, `list_tags`,
+`list_revisions`, `get_revision`, `restore_revision`. `search_notes` and `list_notes` filter by project and tag. Agents read and write Markdown. Projects can be named by
 path, like `Guitar / Songs`. Notes can be tagged (`tags` on create and update, `tag` on `list_notes`),
 and `get_note` lists the notes that link to it.
 

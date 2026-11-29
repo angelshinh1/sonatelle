@@ -74,6 +74,8 @@ export function buildMcpServer(svc: Service, config: Config) {
         'Use list_projects or search_notes to find things, get_note to read one as Markdown, and ' +
         'create_note / update_note to write. Prefer append_markdown when adding to a note, so you do not ' +
         'rewrite what the person wrote. Projects can be referenced by id or by path like "Guitar / Songs". ' +
+        'Notes can carry tags (list_tags shows them); filter list_notes and search_notes by tag or project. ' +
+        'Every edit you make keeps the previous version: list_revisions, get_revision to read one, restore_revision to undo. ' +
         'Markdown supports headings, lists, checklists (- [ ]), code, ==highlight==, GitHub-style tables ' +
         '(a header row, then | --- | under it), images as ![alt](https://...) and LaTeX as $inline$ or $$ block $$. ' +
         'For a highlighted aside (a key point, a warning, a tip) use a callout: "> [!NOTE]", "> [!TIP]", "> [!WARNING]", ' +
@@ -185,7 +187,7 @@ export function buildMcpServer(svc: Service, config: Config) {
           }
         }
         const out = svc.updateProject(p.id, { name, description, starred, parentId }, SOURCE)
-        return json({ updated: { id: out.id, name: out.name, path: pathOf(lib, out.parentId) } })
+        return json({ updated: { id: out.id, name: out.name, parent: pathOf(lib, out.parentId) || null } })
       }),
   )
 
@@ -243,17 +245,54 @@ export function buildMcpServer(svc: Service, config: Config) {
   )
 
   server.registerTool(
+    'list_tags',
+    { title: 'List tags', description: 'Every tag in use, with how many notes have it.', inputSchema: {}, annotations: ro },
+    () =>
+      guard(async () => {
+        const lib = await svc.library()
+        const counts = new Map<string, { name: string; notes: number }>()
+        for (const n of lib.notes)
+          if (!n.deletedAt)
+            for (const t of n.tags) {
+              const c = counts.get(t.toLowerCase()) ?? { name: t, notes: 0 }
+              c.notes++
+              counts.set(t.toLowerCase(), c)
+            }
+        return json([...counts.values()].sort((a, b) => b.notes - a.notes))
+      }),
+  )
+
+  server.registerTool(
     'search_notes',
     {
       title: 'Search notes',
-      description: 'Full-text search over titles and bodies.',
-      inputSchema: { query: z.string().min(1).max(200), limit: z.number().int().min(1).max(50).optional() },
+      description: 'Full-text search over titles and bodies. Optionally only inside a project (and its sub-projects) or with a tag.',
+      inputSchema: {
+        query: z.string().min(1).max(200),
+        project: z.string().optional().describe('Project id or path'),
+        tag: z.string().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      },
       annotations: ro,
     },
-    ({ query, limit }) =>
+    ({ query, project, tag, limit }) =>
       guard(async () => {
         const lib = await svc.library()
-        const hits = await svc.search(query, limit ?? 15)
+        let inside: Set<string> | null = null
+        if (project) {
+          const p = resolveProject(lib, project)
+          if (!p) throw new AppError(404, `No project matches "${project}"`)
+          inside = new Set([p.id])
+          for (let grew = true; grew; ) {
+            grew = false
+            for (const x of lib.projects) if (x.parentId && inside.has(x.parentId) && !inside.has(x.id)) grew = !!inside.add(x.id)
+          }
+        }
+        const want = tag?.replace(/^#/, '').toLowerCase()
+        const hits = (await svc.search(query, 50))
+          .filter((h) => !inside || (h.projectId !== null && inside.has(h.projectId)))
+          .filter((h) => !want || h.tags.some((t) => t.toLowerCase() === want))
+          .slice(0, limit ?? 15)
         return json(hits.map((h) => ({ ...noteLine(lib, h), match: h.snippet.replace(/\[\[|\]\]/g, '') })))
       }),
   )
@@ -362,6 +401,21 @@ export function buildMcpServer(svc: Service, config: Config) {
     'list_revisions',
     { title: 'Note history', description: 'Earlier versions of a note, newest first.', inputSchema: { id: z.string() }, annotations: ro },
     ({ id }) => guard(() => json(svc.revisions(id).map((r) => ({ revisionId: r.id, title: r.title, words: r.words, reason: r.source, at: new Date(r.createdAt).toISOString() })))),
+  )
+
+  server.registerTool(
+    'get_revision',
+    {
+      title: 'Read an earlier version',
+      description: 'An earlier version of a note as Markdown, to compare before restoring.',
+      inputSchema: { revisionId: z.number().int() },
+      annotations: ro,
+    },
+    ({ revisionId }) =>
+      guard(() => {
+        const r = svc.revision(revisionId)
+        return text(`---\nrevisionId: ${r.id}\nnoteId: ${r.noteId}\nsaved: ${new Date(r.createdAt).toISOString()}\n---\n\n# ${r.title || 'Untitled'}\n\n${toMarkdown(r.content)}`)
+      }),
   )
 
   server.registerTool(

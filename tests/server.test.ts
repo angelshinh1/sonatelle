@@ -273,8 +273,12 @@ describe('mcp', () => {
 
     const listed = JSON.parse(await call('list_notes', { tag: 'UNI' }))
     expect(listed.map((n: { id: string }) => n.id)).toEqual([id])
+    expect(JSON.parse(await call('list_tags', {}))).toEqual([{ name: 'uni', notes: 1 }])
+    expect(JSON.parse(await call('search_notes', { query: 'later', tag: 'uni' }))).toHaveLength(1)
+    expect(JSON.parse(await call('search_notes', { query: 'later', tag: 'other' }))).toHaveLength(0)
     const revs = JSON.parse(await call('list_revisions', { id }))
     expect(revs[0].reason).toBe('agent')
+    expect(await call('get_revision', { revisionId: revs[0].revisionId })).toContain(md)
     await call('restore_revision', { id, revisionId: revs[0].revisionId })
     expect(await call('get_note', { id })).not.toContain('later')
     await client.close()
