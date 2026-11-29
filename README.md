@@ -1,18 +1,41 @@
 # Sonatelle
 
-A quiet, self-hosted notes app with nested projects, stars and "important" marks. Soft colours in
-light and dark, calm serif reading, and agents that can write alongside you.
+A quiet, self-hosted notes app with nested projects, tags, stars and "important" marks. Warm paper
+tones in light and dark, calm serif reading, and agents that can write alongside you.
 
-- **One sidebar.** Starred, Important, All notes, Projects and Trash each open in place. Projects
-  open to show their sub-projects and notes, as deep as you like. Drag the sidebar edge to resize it.
-- **Project pages.** Click a project to see its description, everything inside it, and every action.
-- **Drag** notes and projects in the sidebar or on a project page to move them.
-- **Star** anything (red). Mark a note **important** with the guitar pick (gold).
+**Writing**
+
+- **Blocks.** Hover any paragraph, heading, image, table or list item for a `+` and a grip. Drag the
+  grip to move it (one checklist item moves on its own), click it for Turn into, Duplicate, Move and
+  Delete. From the keyboard: `Ctrl /` for the block menu, `Alt Shift ↑ ↓` to move, `Ctrl D` to duplicate.
+- **Type `/`** for any block: headings, lists, checklists, quotes, callouts, code, tables, images,
+  equations, collapsible sections, bookmarks, links. Type to filter, arrows and Enter to pick.
+- **Select text** for a toolbar: bold, italic, underline, strike, code, links, text colour and
+  highlight (palettes plus any custom colour), size, subscript, superscript, alignment, clear.
+  `Alt F10` puts the keyboard in it.
+- **Images** from the toolbar button, `/image`, paste or drag and drop, several at once. Resize with the
+  handles, align left, centre, right or full width, add a caption and alt text, replace, or view larger.
+- **Maths.** Type `$x^2$` for inline LaTeX, or insert a block equation. Click one to edit it with a live
+  preview. Rendered with KaTeX.
+- **Callouts** (note, tip, warning, important, success), **collapsible sections**, **code blocks** with
+  highlighting, a language picker and copy, **tables** with resizable columns and a row and column bar.
+- **Links between notes.** Type `[[` to link another note (or create one). A note shows what links to it.
+- **Focus mode** with `Ctrl \`: just the page, an optional word count and typewriter scrolling.
+
+**Organising**
+
+- **One sidebar.** Recent, Starred, Important, Projects, Tags, All notes and Trash, each collapsible.
+  Projects nest as deep as you like. Drag notes and projects to move them. Right-click a note for
+  rename, duplicate, move, star, tags, copy link, export and trash.
+- **Tags** with colours, autocomplete and a page per tag.
+- **Search** with `Ctrl K`: full text with highlighted snippets, filters for project, tag and date,
+  and your recent searches. New note with `Alt N`.
+- **Appearance** in Settings: light, dark or system; Paper, Sage, Lavender, Midnight and Graphite
+  palettes; any accent colour (kept readable); reading type, size, width, spacing and density.
+
+**Keeping notes safe**
+
 - **History** on every note. Earlier versions are kept while you write, and always before an agent edits.
-- **Search** with `Ctrl K` (full text, on the server). New note with `Alt N`. Focus mode with `Ctrl \`.
-- **Tables and images.** Insert them from a note's ··· menu, or paste and drop images straight in.
-- **Page outline.** Notes with headings get a slim outline on the right. Hover to jump around.
-- **@mentions** are coloured as you type.
 - **Works offline.** Edits are queued on the device and sent when the server is back.
 - **Agents** can read and write notes over MCP. Their changes appear live in any open browser.
 
@@ -125,7 +148,30 @@ The server speaks MCP over Streamable HTTP at `/mcp`. Tools: `list_projects`, `g
 `create_project`, `update_project`, `delete_project`, `list_notes`, `search_notes`, `get_note`,
 `create_note`, `update_note` (replace or `append_markdown`), `trash_note`, `restore_note`,
 `list_revisions`, `restore_revision`. Agents read and write Markdown. Projects can be named by
-path, like `Guitar / Songs`.
+path, like `Guitar / Songs`. Notes can be tagged (`tags` on create and update, `tag` on `list_notes`),
+and `get_note` lists the notes that link to it.
+
+Markdown covers everything the editor makes. Where plain Markdown has no syntax, Sonatelle uses
+conventions GitHub and Obsidian also read, so files stay readable anywhere:
+
+| Content | Markdown |
+| --- | --- |
+| Callout | `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, `> [!IMPORTANT]`, `> [!SUCCESS]` on the first line |
+| Quote | `> text` (only for real quotes) |
+| Maths | `$inline$` and `$$` on its own lines for a block |
+| Collapsible | `<details><summary>Title</summary>` ... `</details>` |
+| Colour, size | `<span style="color: #d44c47; font-size: 1.25em">text</span>` |
+| Highlight | `==text==`, or `<mark style="background-color: #fbf3db">text</mark>` for a colour |
+| Underline, sub, sup | `<u>`, `<sub>`, `<sup>` |
+| Image layout | `<!-- sonatelle {"width":420,"align":"left"} -->` on the line before `![alt](src "caption")` |
+| Text alignment | `<!-- sonatelle {"textAlign":"center"} -->` before the paragraph or heading |
+| Bookmark | `<!-- sonatelle {"type":"bookmark",...} -->` before `[title](url)` |
+| Link to a note | `[Title](sonatelle:note/<id>)` |
+
+Limits: an agent that rewrites a whole note with `markdown` should keep those comments and HTML
+tags, or that formatting is lost (the previous version is in history either way). `append_markdown`
+never touches what is already there. Table cells hold one line each in Markdown, and column widths
+are not kept.
 
 Claude Code:
 
@@ -320,6 +366,9 @@ WantedBy=default.target
 | `server/backup.ts`, `server/mirror.ts` | Snapshots and the git Markdown mirror |
 | `server/mcp.ts` | MCP tools for agents |
 | `shared/` | Types, Markdown conversion, sample content |
+| `server/unfurl.ts` | Link previews for bookmarks, with private-address guards |
 | `src/sync.ts` | Browser data: cached library, offline outbox, live updates |
-| `src/components/` | Sidebar, project page, note view, history, search, settings |
-| `tests/` | Server tests |
+| `src/editor/` | Editor extensions: blocks, slash menu, toolbars, images, maths, callouts, uploads |
+| `src/components/` | Sidebar, project and tag pages, note view, history, search, settings |
+| `src/styles/tokens.css` | Colours, type and palettes for light and dark |
+| `tests/` | Markdown conversion, server, migrations, MCP |

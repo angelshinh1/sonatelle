@@ -292,3 +292,21 @@ describe('link previews', () => {
     expect(m).toEqual({ title: 'Plain & simple', description: 'A "page"', image: 'https://example.com/i.png' })
   })
 })
+
+describe('export and import', () => {
+  it('carries rich content, tags and tag colours into a fresh library', async () => {
+    const { svc } = boot()
+    const md = '> [!TIP]\n> Use $x^2$.\n\n<!-- sonatelle {"width":300,"align":"right"} -->\n![a](./api/files/abc.png "cap")\n\n<details>\n<summary>More</summary>\n\nInside\n\n</details>\n'
+    const n = svc.createNote({ title: 'Rich', markdown: md, tags: ['uni'] }, 't')
+    svc.setTagColor('uni', '#448361', 't')
+    const dump = JSON.parse(JSON.stringify(svc.exportAll()))
+    dir = mkdtempSync(join(tmpdir(), 'sonatelle-test-'))
+    const other = boot().svc
+    await other.importAll(dump, 'merge', 'import')
+    const back = await other.note(n.id)
+    expect(back.content).toEqual(n.content)
+    expect(back.tags).toEqual(['uni'])
+    expect((await other.library()).tagColors).toEqual({ uni: '#448361' })
+    expect(toMarkdown(back.content)).toBe(md)
+  })
+})

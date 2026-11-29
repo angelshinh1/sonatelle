@@ -58,7 +58,16 @@ agent path into the data:
 - **Nothing is hard-deleted.** `trash_note` moves a note to Trash. `delete_project` removes the project
   and moves its notes to Trash. Emptying the Trash is left to you in the app.
 - **Markdown in, structure stored.** Agents read and write Markdown; the server converts it to the
-  editor's structured format and back. Rare formatting may not survive the round trip, which history
-  covers.
+  editor's structured format and back. Everything the editor makes has a Markdown form (see the table
+  in the README); richer formatting rides along as inline HTML and `<!-- sonatelle {...} -->` comments,
+  which an agent rewriting a whole note has to keep. History covers the rest.
+
+## Schema changes
+
+Migrations run in order at start-up, each in its own transaction, and are recorded in
+`PRAGMA user_version`. Version 2 adds tags to notes and a small table of tag colours. Version 3 turns
+quote blocks that agents wrote as callouts (a bold title line, then the body) into callout blocks;
+each changed note's previous version is saved to history first, tagged `upgrade`, and real quotes are
+left alone. Nothing is deleted.
 - **Permissions.** One token grants full access. Tools are annotated as read-only or destructive, so
   an MCP client can ask before running the risky ones.
