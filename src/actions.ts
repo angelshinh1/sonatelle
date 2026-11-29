@@ -2,7 +2,8 @@ import { uid } from './api'
 import { projectPath, subtreeIds, type NoteMeta, type Project } from './data'
 import { ask, toast } from './components/Dialogs'
 import { GROUPS, useStore } from './store'
-import { mutate, useSync } from './sync'
+import { loadBody, mutate, useSync } from './sync'
+import { NOTE_LINK, toMarkdown } from '../shared/markdown.ts'
 import { plural } from './lib/text'
 
 const lib = () => useSync.getState()
@@ -87,7 +88,7 @@ export async function deleteProject(p: Project) {
   toast(`Deleted ${p.name}`)
 }
 
-export function setNote(n: NoteMeta, patch: Partial<Pick<NoteMeta, 'starred' | 'important'>>) {
+export function setNote(n: NoteMeta, patch: Partial<Pick<NoteMeta, 'starred' | 'important' | 'title'>>) {
   mutate({ kind: 'patchNote', id: n.id, patch })
 }
 
@@ -158,4 +159,86 @@ export async function emptyTrash(count: number) {
   mutate({ kind: 'emptyTrash' })
   const s = useStore.getState()
   if (s.selection?.kind === 'note' && trashed.has(s.selection.id)) s.select(null)
+}
+
+/** Opens a note by id (from a link inside another note), if it still exists. */
+export function openNoteById(id: string) {
+  const n = lib().notes.find((x) => x.id === id)
+  if (!n) return toast('That note no longer exists')
+  if (n.deletedAt !== null) toast('That note is in the Trash')
+  reveal({ noteId: id })
+  useStore.getState().openNote(id)
+}
+
+export async function renameNote(n: NoteMeta) {
+  const sel = useStore.getState().selection
+  if (sel?.kind === 'note' && sel.id === n.id) {
+    window.dispatchEvent(new CustomEvent('sonatelle:rename', { detail: n.id }))
+    return
+  }
+  const title = await ask.prompt({ title: 'Rename note', initial: n.title, placeholder: 'Untitled', confirm: 'Rename' })
+  if (title !== null && title !== n.title) mutate({ kind: 'patchNote', id: n.id, patch: { title } })
+}
+
+export async function duplicateNote(n: NoteMeta) {
+  const body = await loadBody(n.id)
+  const id = uid()
+  mutate({ kind: 'createNote', note: { id, projectId: n.projectId, title: `${n.title || 'Untitled'} copy`, starred: false, important: false, createdAt: Date.now(), tags: n.tags } })
+  if (body?.content) mutate({ kind: 'saveBody', id, content: body.content, text: body.text })
+  reveal({ noteId: id })
+  useStore.getState().openNote(id)
+  toast('Duplicated')
+}
+
+export function setTags(n: NoteMeta, tags: string[]) {
+  const seen = new Set<string>()
+  const clean = tags.map((t) => t.replace(/\s+/g, ' ').trim().replace(/^#+/, '').slice(0, 40)).filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))
+  mutate({ kind: 'patchNote', id: n.id, patch: { tags: clean.slice(0, 20) } })
+}
+
+export function setTagColor(name: string, color: string | null) {
+  mutate({ kind: 'setTagColor', name, color })
+}
+
+export const editTags = (n: NoteMeta) => ask.tags({ noteId: n.id })
+
+/** Copies a link that pastes into any note as a link to this one. */
+export async function copyNoteLink(n: NoteMeta) {
+  const title = n.title || 'Untitled'
+  const href = NOTE_LINK + n.id
+  const md = `[${title.replace(/[[\]]/g, '')}](${href})`
+  try {
+    if (typeof ClipboardItem !== 'undefined') {
+      const a = document.createElement('a')
+      a.href = href
+      a.textContent = title
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([a.outerHTML], { type: 'text/html' }), 'text/plain': new Blob([md], { type: 'text/plain' }) })])
+    } else await navigator.clipboard.writeText(md)
+    toast('Link copied. Paste it into any note.')
+  } catch {
+    toast('Copying needs clipboard access')
+  }
+}
+
+async function noteMarkdown(n: NoteMeta) {
+  const b = await loadBody(n.id)
+  return `# ${n.title || 'Untitled'}\n\n${toMarkdown(b?.content ?? null)}`
+}
+
+export async function copyMarkdown(n: NoteMeta) {
+  try {
+    await navigator.clipboard.writeText(await noteMarkdown(n))
+    toast('Copied as Markdown')
+  } catch {
+    toast('Copying needs clipboard access')
+  }
+}
+
+export async function exportNote(n: NoteMeta) {
+  const blob = new Blob([await noteMarkdown(n)], { type: 'text/markdown' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `${(n.title || 'Untitled').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.md`
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }

@@ -6,18 +6,64 @@ import { create } from 'zustand'
 
 export type ThemePref = 'system' | 'light' | 'dark'
 
+export type Preset = 'paper' | 'sage' | 'lavender' | 'midnight' | 'graphite'
+export type BodyFont = 'serif' | 'sans' | 'book' | 'mono'
+
 export interface Settings {
   theme: ThemePref
-  /** Serif reads like Medium and Anthropic; sans reads like Linear and Wealthsimple. */
-  bodyFont: 'serif' | 'sans'
-  textSize: 's' | 'm' | 'l'
-  width: 'narrow' | 'wide'
+  /** A palette for both light and dark. */
+  preset: Preset
+  /** A custom accent colour (hex), or null for the preset's own. */
+  accent: string | null
+  bodyFont: BodyFont
+  /** Body text size in px. */
+  fontSize: number
+  /** Reading column width in px. */
+  width: number
+  spacing: 'tight' | 'normal' | 'airy'
+  density: 'comfortable' | 'compact'
+  /** Focus mode keeps the line being written near the middle of the screen. */
+  typewriter: boolean
+  /** Focus mode shows a word count. */
+  focusCount: boolean
 }
 
 const SETTINGS_KEY = 'sonatelle:settings'
 const UI_KEY = 'sonatelle:ui:v3'
 
-const defaultSettings: Settings = { theme: 'system', bodyFont: 'serif', textSize: 'm', width: 'narrow' }
+export const defaultSettings: Settings = {
+  theme: 'system',
+  preset: 'paper',
+  accent: null,
+  bodyFont: 'serif',
+  fontSize: 19,
+  width: 700,
+  spacing: 'normal',
+  density: 'comfortable',
+  typewriter: false,
+  focusCount: true,
+}
+
+export const FONT_SIZE = { min: 15, max: 24 }
+export const WIDTH = { min: 560, max: 1040 }
+
+/** Settings saved by older versions used other names and shapes. */
+function loadSettings(): Settings {
+  let raw: Record<string, unknown> = {}
+  try {
+    raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') ?? {}
+  } catch {
+    /* fall back to defaults */
+  }
+  const s = load(SETTINGS_KEY, defaultSettings)
+  if (typeof raw.width === 'string') s.width = raw.width === 'wide' ? 880 : defaultSettings.width
+  if (typeof raw.textSize === 'string' && raw.fontSize === undefined) s.fontSize = ({ s: 17, m: 19, l: 21 } as Record<string, number>)[raw.textSize] ?? 19
+  const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d)
+  s.fontSize = clamp(s.fontSize, FONT_SIZE.min, FONT_SIZE.max, defaultSettings.fontSize)
+  s.width = clamp(s.width, WIDTH.min, WIDTH.max, defaultSettings.width)
+  if (s.accent !== null && !/^#[0-9a-f]{6}$/i.test(String(s.accent))) s.accent = null
+  return s
+}
 
 function load<T extends object>(key: string, fallback: T): T {
   try {
@@ -45,14 +91,16 @@ function save(key: string, value: unknown) {
 
 /** Sidebar groups. Project ids share the same expanded map. */
 export const GROUPS = {
+  recent: 'g:recent',
   starred: 'g:starred',
+  tags: 'g:tags',
   important: 'g:important',
   all: 'g:all',
   projects: 'g:projects',
   trash: 'g:trash',
 } as const
 
-export type Selection = { kind: 'note'; id: string } | { kind: 'project'; id: string } | null
+export type Selection = { kind: 'note'; id: string } | { kind: 'project'; id: string } | { kind: 'tag'; id: string } | null
 
 export const SIDEBAR = { min: 220, max: 520, default: 288 }
 
@@ -64,7 +112,7 @@ interface UiPersisted {
 
 const defaultUi: UiPersisted = {
   selection: null,
-  expanded: { [GROUPS.starred]: true, [GROUPS.projects]: true },
+  expanded: { [GROUPS.recent]: true, [GROUPS.starred]: true, [GROUPS.projects]: true, [GROUPS.tags]: true },
   sidebarWidth: SIDEBAR.default,
 }
 
@@ -87,12 +135,13 @@ interface State extends UiPersisted {
   toggle: (id: string, open?: boolean) => void
   expand: (ids: string[]) => void
   setSettings: (patch: Partial<Settings>) => void
+  openTag: (name: string) => void
   set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark'>>) => void
 }
 
 export const useStore = create<State>((set, get) => ({
   ...load(UI_KEY, defaultUi),
-  settings: load(SETTINGS_KEY, defaultSettings),
+  settings: loadSettings(),
   navOpen: false,
   focus: false,
   searchOpen: false,
@@ -106,6 +155,7 @@ export const useStore = create<State>((set, get) => ({
   setSidebarWidth: (w) => set({ sidebarWidth: Math.round(Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, w))) }),
   toggle: (id, open) => set({ expanded: { ...get().expanded, [id]: open ?? !get().expanded[id] } }),
   expand: (ids) => set({ expanded: { ...get().expanded, ...Object.fromEntries(ids.map((i) => [i, true])) } }),
+  openTag: (name) => set({ selection: { kind: 'tag', id: name }, navOpen: false }),
   setSettings: (patch) => {
     const settings = { ...get().settings, ...patch }
     save(SETTINGS_KEY, settings)

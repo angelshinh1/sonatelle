@@ -17,6 +17,25 @@ export interface Library {
   children: Map<string, Project[]>
   /** Live notes directly inside each project, most recent first. */
   notesIn: Map<string, NoteMeta[]>
+  /** Tags in use, by lower-case name. */
+  tags: Map<string, TagInfo>
+}
+
+export interface TagInfo {
+  name: string
+  color: string
+  count: number
+}
+
+/** Tag colours: a strong colour for text; chips tint their background from it. */
+export const TAG_PALETTE = ['#9f6b53', '#d9730d', '#cb912f', '#448361', '#337ea9', '#9065b0', '#c14c8a', '#d44c47', '#787774']
+
+export function tagColor(name: string, colors: Record<string, string>) {
+  const key = name.toLowerCase()
+  if (colors[key]) return colors[key]
+  let h = 0
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return TAG_PALETTE[h % TAG_PALETTE.length]
 }
 
 const byName = (a: Project, b: Project) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
@@ -25,6 +44,7 @@ export function useLibrary(): Library {
   const projects = useSync((s) => s.projects)
   const notes = useSync((s) => s.notes)
   const ready = useSync((s) => s.ready)
+  const tagColors = useSync((s) => s.tagColors)
 
   return useMemo(() => {
     const children = new Map<string, Project[]>()
@@ -43,8 +63,17 @@ export function useLibrary(): Library {
       if (!notesIn.has(n.projectId)) notesIn.set(n.projectId, [])
       notesIn.get(n.projectId)!.push(n)
     }
+    const tags = new Map<string, TagInfo>()
+    for (const n of live)
+      for (const t of n.tags ?? []) {
+        const k = t.toLowerCase()
+        const cur = tags.get(k)
+        if (cur) cur.count++
+        else tags.set(k, { name: t, color: tagColor(t, tagColors), count: 1 })
+      }
     return {
       ready,
+      tags: new Map([...tags].sort((a, b) => a[1].name.localeCompare(b[1].name, undefined, { sensitivity: 'base' }))),
       projects,
       notes,
       live,
@@ -54,7 +83,7 @@ export function useLibrary(): Library {
       children,
       notesIn,
     }
-  }, [projects, notes, ready])
+  }, [projects, notes, ready, tagColors])
 }
 
 /* Tree helpers, shared by components and actions. */

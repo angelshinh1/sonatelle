@@ -5,6 +5,9 @@ import { useSync } from '../sync'
 import * as act from '../actions'
 import { toast } from './Dialogs'
 import { MenuButton } from './Menu'
+import { openContextMenu } from './ContextMenu'
+import { noteMenu } from '../noteMenu'
+import { MOD } from '../editor/commands'
 import * as I from './Icons'
 
 const NOTE_MIME = 'application/x-sonatelle-note'
@@ -63,6 +66,16 @@ function Chevron({ open, onClick }: { open: boolean; onClick?: (e: React.MouseEv
 
 /* ------------------------------------------------------------------ */
 
+export function Logo({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="var(--ink)" />
+      <path d="M20.6 10.4c-1-1.4-2.7-2.2-4.6-2.2-2.9 0-5 1.7-5 4.1 0 2.3 1.8 3.3 4.4 4l1.3.4c1.8.5 2.6 1 2.6 2.1 0 1.2-1.2 2.1-3 2.1-1.7 0-3-.8-3.8-2.1" fill="none" stroke="var(--bg)" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="22.4" cy="23" r="1.6" fill="var(--accent)" />
+    </svg>
+  )
+}
+
 export function Sidebar() {
   const lib = useLibrary()
   const set = useStore((s) => s.set)
@@ -72,27 +85,38 @@ export function Sidebar() {
   const starredProjects = lib.projects.filter((p) => p.starred)
   const starredNotes = lib.live.filter((n) => n.starred)
   const important = lib.live.filter((n) => n.important)
+  const recent = lib.live.filter((n) => n.title || n.words).slice(0, 5)
   const looseDrop = useDrop(null, { notes: true })
   const rootDrop = useDrop(null, { projects: true })
 
   return (
     <aside className="sidebar" aria-label="Library">
       <div className="brand">
+        <Logo />
         <span className="brand-name">Sonatelle</span>
+        <span className="spacer" />
+        <button className="icon-btn new-btn" aria-label="New note" title="New note (Alt N)" onClick={() => act.newNote()}>
+          <I.Edit size={17} />
+        </button>
       </div>
 
       <div className="sidebar-actions">
         <button className="search-trigger" onClick={() => set({ searchOpen: true })}>
           <I.Search size={15} />
           Search
-          <span className="kbd">Ctrl K</span>
-        </button>
-        <button className="new-btn" aria-label="New note" title="New note (Alt N)" onClick={() => act.newNote()}>
-          <I.Plus size={17} />
+          <span className="kbd">{MOD} K</span>
         </button>
       </div>
 
       <nav className="sidebar-scroll">
+        {recent.length > 0 && (
+          <Group id={GROUPS.recent} name="Recent">
+            {recent.map((n) => (
+              <NoteRow key={n.id} n={n} />
+            ))}
+          </Group>
+        )}
+
         {starredProjects.length + starredNotes.length > 0 && (
           <Group id={GROUPS.starred} name="Starred" count={starredProjects.length + starredNotes.length}>
             {starredProjects.map((p) => (
@@ -112,17 +136,6 @@ export function Sidebar() {
           </Group>
         )}
 
-        <Group id={GROUPS.all} name="All notes" count={lib.live.length} drop={looseDrop}>
-          {lib.live.map((n) => (
-            <NoteRow key={n.id} n={n} />
-          ))}
-          {lib.ready && lib.live.length === 0 && (
-            <p className="hint">
-              Nothing written yet. <button onClick={() => act.newNote()}>Start a note</button>
-            </p>
-          )}
-        </Group>
-
         <Group
           id={GROUPS.projects}
           name="Projects"
@@ -139,6 +152,25 @@ export function Sidebar() {
           {lib.ready && top.length === 0 && (
             <p className="hint">
               No projects yet. <button onClick={() => act.newProject(null)}>Make one</button>
+            </p>
+          )}
+        </Group>
+
+        {lib.tags.size > 0 && (
+          <Group id={GROUPS.tags} name="Tags" count={lib.tags.size}>
+            {[...lib.tags.values()].map((t) => (
+              <TagRow key={t.name} name={t.name} color={t.color} count={t.count} />
+            ))}
+          </Group>
+        )}
+
+        <Group id={GROUPS.all} name="All notes" count={lib.live.length} drop={looseDrop}>
+          {lib.live.map((n) => (
+            <NoteRow key={n.id} n={n} />
+          ))}
+          {lib.ready && lib.live.length === 0 && (
+            <p className="hint">
+              Nothing written yet. <button onClick={() => act.newNote()}>Start a note</button>
             </p>
           )}
         </Group>
@@ -179,6 +211,20 @@ export function Sidebar() {
         </button>
       </div>
     </aside>
+  )
+}
+
+function TagRow({ name, color, count }: { name: string; color: string; count: number }) {
+  const active = useStore((s) => s.selection?.kind === 'tag' && s.selection.id.toLowerCase() === name.toLowerCase())
+  const openTag = useStore((s) => s.openTag)
+  return (
+    <div className="row tag">
+      <button className={'row-btn' + (active ? ' active' : '')} aria-current={active ? 'page' : undefined} onClick={() => openTag(name)}>
+        <span className="tag-dot" style={{ background: color }} />
+        <span className="name">{name}</span>
+        <span className="count">{count}</span>
+      </button>
+    </div>
   )
 }
 
@@ -262,7 +308,7 @@ function ProjectRow({ p }: { p: Project }) {
 
   return (
     <div>
-      <div className={'row project' + (drop.over ? ' drop' : '')} {...drop.props}>
+      <div className={'row project' + (drop.over ? ' drop' : '')} {...drop.props} onContextMenu={(e) => openContextMenu(e, projectMenu(p))}>
         <button
           className={'row-btn' + (active ? ' active' : '')}
           aria-expanded={open}
@@ -318,8 +364,9 @@ function ProjectRow({ p }: { p: Project }) {
 function NoteRow({ n }: { n: NoteMeta }) {
   const active = useStore((s) => s.selection?.kind === 'note' && s.selection.id === n.id)
   const openNote = useStore((s) => s.openNote)
+  const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="row note">
+    <div className="row note" onContextMenu={(e) => openContextMenu(e, noteMenu(n))}>
       <button
         className={'row-btn' + (active ? ' active' : '') + (n.title ? '' : ' untitled')}
         aria-current={active ? 'page' : undefined}
@@ -327,6 +374,7 @@ function NoteRow({ n }: { n: NoteMeta }) {
         onDragStart={(e) => dragNote(e, n.id)}
         onClick={() => openNote(n.id)}
       >
+        <I.Notes size={15} className="row-icon" />
         <span className="name">{n.title || 'Untitled'}</span>
         {(n.starred || n.important) && (
           <span className="marks">
@@ -335,6 +383,9 @@ function NoteRow({ n }: { n: NoteMeta }) {
           </span>
         )}
       </button>
+      <div className={'row-tools' + (menuOpen ? ' open' : '')}>
+        <MenuButton label={`${n.title || 'Untitled'} options`} icon={<I.More size={15} />} onOpenChange={setMenuOpen} items={() => noteMenu(n)} />
+      </div>
     </div>
   )
 }

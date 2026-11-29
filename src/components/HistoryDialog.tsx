@@ -13,6 +13,7 @@ const REASONS: Record<string, string> = {
   agent: 'Before an agent edit',
   conflict: 'Edited in two places',
   restore: 'Before a restore',
+  upgrade: 'Before quotes became callouts',
 }
 
 /** Earlier versions of a note, with a preview and one-click restore. */

@@ -189,3 +189,235 @@ export const Image = (p: P) => (
     <path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4" />
   </Base>
 )
+export const Grip = (p: P) => (
+  <Base {...p} fill="currentColor" stroke="none">
+    <circle cx="9" cy="6" r="1.5" />
+    <circle cx="15" cy="6" r="1.5" />
+    <circle cx="9" cy="12" r="1.5" />
+    <circle cx="15" cy="12" r="1.5" />
+    <circle cx="9" cy="18" r="1.5" />
+    <circle cx="15" cy="18" r="1.5" />
+  </Base>
+)
+export const Text = (p: P) => (
+  <Base {...p}>
+    <path d="M5 6h14M12 6v13" />
+  </Base>
+)
+export const H1 = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6v12M12 6v12M4 12h8M17 10l3-2v10" />
+  </Base>
+)
+export const H2 = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6v12M12 6v12M4 12h8M16 10.5a2.3 2.3 0 0 1 4.5.7c0 1.6-4.5 4-4.5 6.8h4.6" />
+  </Base>
+)
+export const H3 = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6v12M12 6v12M4 12h8M16.2 9.2a2.2 2.2 0 1 1 2 3.3 2.3 2.3 0 1 1-2 3.6" />
+  </Base>
+)
+export const List = (p: P) => (
+  <Base {...p}>
+    <path d="M10 6h10M10 12h10M10 18h10" />
+    <circle cx="5" cy="6" r="1" fill="currentColor" />
+    <circle cx="5" cy="12" r="1" fill="currentColor" />
+    <circle cx="5" cy="18" r="1" fill="currentColor" />
+  </Base>
+)
+export const ListOrdered = (p: P) => (
+  <Base {...p}>
+    <path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.2a1.3 1.3 0 0 1 2.5.4c0 .9-2.5 1.8-2.5 3.4h2.6" />
+  </Base>
+)
+export const Check = (p: P) => (
+  <Base {...p}>
+    <path d="m5 12.5 4.2 4.2L19 7" />
+  </Base>
+)
+export const Todo = (p: P) => (
+  <Base {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="3.5" />
+    <path d="m8.5 12.2 2.4 2.4 4.6-5" />
+  </Base>
+)
+export const Quote = (p: P) => (
+  <Base {...p}>
+    <path d="M6 5v14M10 8h9M10 12h9M10 16h6" />
+  </Base>
+)
+export const Callout = (p: P) => (
+  <Base {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="3" />
+    <path d="M8 10h8M8 14h5" />
+  </Base>
+)
+export const Code = (p: P) => (
+  <Base {...p}>
+    <path d="m9 7-5 5 5 5M15 7l5 5-5 5" />
+  </Base>
+)
+export const Divider = (p: P) => (
+  <Base {...p}>
+    <path d="M4 12h16" />
+    <path d="M8 6h8M8 18h8" opacity="0.4" />
+  </Base>
+)
+export const Sigma = (p: P) => (
+  <Base {...p}>
+    <path d="M17 5H7l5.5 7L7 19h10" />
+  </Base>
+)
+export const Toggle = (p: P) => (
+  <Base {...p}>
+    <path d="m6 8 3 3-3 3M12 9h8M12 13h6M12 17h5" />
+  </Base>
+)
+export const Copy = (p: P) => (
+  <Base {...p}>
+    <rect x="8" y="8" width="12" height="12" rx="2.5" />
+    <path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" />
+  </Base>
+)
+export const ArrowUp = (p: P) => (
+  <Base {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Base>
+)
+export const ArrowDown = (p: P) => (
+  <Base {...p}>
+    <path d="M12 5v14M6 13l6 6 6-6" />
+  </Base>
+)
+export const Bold = (p: P) => (
+  <Base {...p} strokeWidth={2.2}>
+    <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+  </Base>
+)
+export const Italic = (p: P) => (
+  <Base {...p}>
+    <path d="M14 5h-4M14 19h-4M14 5l-4 14" transform="translate(1 0)" />
+  </Base>
+)
+export const Underline = (p: P) => (
+  <Base {...p}>
+    <path d="M7 5v6a5 5 0 0 0 10 0V5M5 20h14" />
+  </Base>
+)
+export const Strike = (p: P) => (
+  <Base {...p}>
+    <path d="M4 12h16M16.5 7.5C16 5.9 14.3 5 12 5 9.2 5 7.5 6.4 7.5 8.2c0 1.5.9 2.4 2.5 3M8 16.5c.6 1.6 2.3 2.5 4.4 2.5 2.8 0 4.6-1.4 4.6-3.3 0-.7-.2-1.3-.6-1.7" />
+  </Base>
+)
+export const Color = (p: P) => (
+  <Base {...p}>
+    <path d="m7 16 5-11 5 11M8.8 12h6.4" />
+  </Base>
+)
+export const AlignLeft = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />
+  </Base>
+)
+export const AlignCenter = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />
+  </Base>
+)
+export const AlignRight = (p: P) => (
+  <Base {...p}>
+    <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />
+  </Base>
+)
+export const AlignWide = (p: P) => (
+  <Base {...p}>
+    <path d="M3 7h18v10H3zM7 4h10M7 20h10" />
+  </Base>
+)
+export const Eraser = (p: P) => (
+  <Base {...p}>
+    <path d="m15 5 4 4-9 9H6l-2-2 11-11zM14 18h6" />
+  </Base>
+)
+export const Tag = (p: P) => (
+  <Base {...p}>
+    <path d="M4 12.6V5.5A1.5 1.5 0 0 1 5.5 4h7.1l7.4 7.4-8.6 8.6z" />
+    <circle cx="8.5" cy="8.5" r="1.3" />
+  </Base>
+)
+export const Bookmark = (p: P) => (
+  <Base {...p}>
+    <path d="M7 4h10v16l-5-3.5L7 20z" />
+  </Base>
+)
+export const Eye = (p: P) => (
+  <Base {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </Base>
+)
+export const Keyboard = (p: P) => (
+  <Base {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="2.5" />
+    <path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" />
+  </Base>
+)
+export const Palette = (p: P) => (
+  <Base {...p}>
+    <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.8-1.7h2.2a3.9 3.9 0 0 0 3.9-3.9C20.5 6.6 16.7 3.5 12 3.5z" />
+    <circle cx="7.8" cy="11" r="1" fill="currentColor" />
+    <circle cx="10.5" cy="7.6" r="1" fill="currentColor" />
+    <circle cx="14.8" cy="7.8" r="1" fill="currentColor" />
+  </Base>
+)
+export const Database = (p: P) => (
+  <Base {...p}>
+    <ellipse cx="12" cy="6" rx="7" ry="2.5" />
+    <path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" />
+  </Base>
+)
+export const Hash = (p: P) => (
+  <Base {...p}>
+    <path d="M9 4 7 20M17 4l-2 16M4.5 9h16M3.5 15h16" />
+  </Base>
+)
+export const Recent = Clock
+export const Info = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11v5M12 8h.01" />
+  </Base>
+)
+export const Bulb = (p: P) => (
+  <Base {...p}>
+    <path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-.6c0-.8.4-1.5 1-2A6 6 0 0 0 12 3.5z" />
+  </Base>
+)
+export const Warning = (p: P) => (
+  <Base {...p}>
+    <path d="M10.3 4.6 3 17.5a2 2 0 0 0 1.7 3h14.6a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0zM12 10v4M12 17h.01" />
+  </Base>
+)
+export const Spark = (p: P) => (
+  <Base {...p}>
+    <path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.6 2.6M15.4 15.4 18 18M18 6l-2.6 2.6M8.6 15.4 6 18" />
+  </Base>
+)
+export const CheckCircle = (p: P) => (
+  <Base {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.3 12.3 2.5 2.5 4.9-5.3" />
+  </Base>
+)
+export const Sub = (p: P) => (
+  <Base {...p}>
+    <path d="m4 6 8 10M12 6l-8 10M16.5 15.2a1.4 1.4 0 0 1 2.7.4c0 1-2.7 2-2.7 3.9h2.9" />
+  </Base>
+)
+export const Sup = (p: P) => (
+  <Base {...p}>
+    <path d="m4 8 8 10M12 8l-8 10M16.5 4.7a1.4 1.4 0 0 1 2.7.4c0 1-2.7 2-2.7 3.9h2.9" />
+  </Base>
+)

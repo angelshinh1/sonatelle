@@ -1,22 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAutosize } from '../lib/autosize'
 import type { Editor, JSONContent } from '@tiptap/react'
-import { toMarkdown, type DocNode } from '../../shared/markdown.ts'
-import type { ChangeEvent } from '../../shared/types.ts'
-import { projectPath, useLibrary, type NoteMeta } from '../data'
+import type { DocNode } from '../../shared/markdown.ts'
+import type { ChangeEvent, NoteMeta } from '../../shared/types.ts'
+import { api } from '../api'
+import { projectPath, useLibrary } from '../data'
 import { useStore } from '../store'
 import { bodyVersions, loadBody, mutate, pendingBody, remote, useSync } from '../sync'
 import * as act from '../actions'
-import { fullDate, plural, relativeTime } from '../lib/text'
+import { fullDate, plural, relativeTime, wordCount } from '../lib/text'
 import { toast } from './Dialogs'
 import { Body } from './Editor'
 import { Outline } from './Outline'
-import { uploadImage } from '../api'
 import { HistoryDialog } from './HistoryDialog'
 import { MenuButton } from './Menu'
+import { TagEditor } from './Tags'
+import { noteMenu } from '../noteMenu'
+import { COMMANDS, MOD } from '../editor/commands'
 import * as I from './Icons'
 
 const SAVE_DELAY = 450
+
+/** Moves the caret to the start of the body now (TipTap's focus waits a frame, and keys typed meanwhile would go astray). */
+function focusStart(ed: Editor) {
+  ed.commands.setTextSelection(1)
+  ed.view.focus()
+}
+const INSERTABLE = ['h1', 'h2', 'h3', 'todo', 'bullet', 'numbered', 'quote', 'callout', 'code', 'toggle', 'table', 'image', 'math-inline', 'math-block', 'divider']
 
 export function NoteView({ note }: { note: NoteMeta }) {
   const lib = useLibrary()
@@ -34,10 +44,9 @@ export function NoteView({ note }: { note: NoteMeta }) {
   const [typing, setTyping] = useState(false)
   const [history, setHistory] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
-  const editorRef = useRef<Editor | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const inTable = () => !!editorRef.current?.isActive('table')
+  const wantBody = useRef(false)
 
   // Unsent edits, flushed after a pause, when the note closes or the tab hides.
   const pending = useRef<{ title?: string; content?: JSONContent; text?: string }>({})
@@ -64,6 +73,12 @@ export function NoteView({ note }: { note: NoteMeta }) {
   // Load the body (from a waiting local save, the server, or the offline cache).
   useEffect(() => {
     let live = true
+    // A note made a moment ago on this device has no body anywhere yet: open it straight away.
+    if (note.version === 0 && !pendingBody(note.id)) {
+      setBody({ content: null, text: '' })
+      setText('')
+      return
+    }
     setBody(null)
     loadBody(note.id).then((b) => {
       if (!live) return
@@ -73,6 +88,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
     return () => {
       live = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.id, reloadKey])
 
   // Someone else changed this note: reload it if nothing local is waiting.
@@ -110,7 +126,8 @@ export function NoteView({ note }: { note: NoteMeta }) {
       if (!t.trim() && !x.trim() && note.deletedAt === null) {
         window.setTimeout(() => {
           const sel = useStore.getState().selection
-          if (!(sel?.kind === 'note' && sel.id === note.id)) act.discardEmpty(note.id)
+          const n = useSync.getState().notes.find((m) => m.id === note.id)
+          if (!(sel?.kind === 'note' && sel.id === note.id) && !n?.tags.length) act.discardEmpty(note.id)
         }, 0)
       }
     }
@@ -124,6 +141,35 @@ export function NoteView({ note }: { note: NoteMeta }) {
     }
   }, [note.id])
 
+  // Rename from a menu puts the caret in the title.
+  useEffect(() => {
+    const onRename = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== note.id) return
+      titleRef.current?.focus()
+      titleRef.current?.select()
+    }
+    window.addEventListener('sonatelle:rename', onRename)
+    return () => window.removeEventListener('sonatelle:rename', onRename)
+  }, [note.id])
+
+  // Typewriter mode: in focus, keep the line being written near the middle.
+  useEffect(() => {
+    if (!editor || !focus || !settings.typewriter) return
+    const center = () => {
+      const el = scroller.current
+      if (!el || !editor.isFocused) return
+      const at = editor.view.coordsAtPos(editor.state.selection.head)
+      const box = el.getBoundingClientRect()
+      el.scrollTop += at.top - (box.top + box.height * 0.45)
+    }
+    editor.on('selectionUpdate', center)
+    editor.on('update', center)
+    return () => {
+      editor.off('selectionUpdate', center)
+      editor.off('update', center)
+    }
+  }, [editor, focus, settings.typewriter])
+
   useAutosize(titleRef, title)
 
   const onBodyChange = useRef((json: JSONContent, plain: string) => {
@@ -134,19 +180,31 @@ export function NoteView({ note }: { note: NoteMeta }) {
   })
 
   const path = projectPath(lib.projects, note.projectId)
-  const words = plural(text.trim().match(/\S+/g)?.length ?? 0, 'word')
-  const minutes = Math.max(1, Math.round((text.trim().match(/\S+/g)?.length ?? 0) / 230))
-  const saveLabel = trashed ? '' : typing || queued ? (status === 'offline' ? 'Saved on this device' : 'Saving') : 'Saved'
+  const count = wordCount(text)
+  const minutes = Math.max(1, Math.round(count / 230))
+  const saving = typing || queued > 0
+  const saveLabel = trashed ? '' : saving ? (status === 'offline' ? 'Saved on this device' : 'Saving') : status === 'offline' ? 'Offline, saved here' : 'Saved'
+  const meta = (n: NoteMeta) => noteMenu(n, { flush, onHistory: () => (flush(), setHistory(true)) })
 
   return (
-    <main className="pane">
+    <main className="pane note-pane">
       <div className="pane-bar">
         <button className="icon-btn only-narrow" aria-label="Open library" onClick={() => set({ navOpen: true })}>
           <I.Menu size={18} />
         </button>
+        <nav className="bar-crumbs" aria-label="Location">
+          {path.map((p) => (
+            <span key={p.id} className="crumb">
+              <button onClick={() => act.openProject(p.id)}>{p.name}</button>
+              <span className="crumb-sep">/</span>
+            </span>
+          ))}
+          <span className={'crumb-here' + (title ? '' : ' untitled')}>{title || 'Untitled'}</span>
+        </nav>
         <span className="spacer" />
-        <span className="save-state" aria-live="polite">
-          {saveLabel}
+        <span className={'save-state' + (saving ? ' busy' : '') + (status === 'offline' ? ' offline' : '')} aria-live="polite" title={saveLabel}>
+          <span className="save-dot" />
+          <span className="save-label">{saveLabel}</span>
         </span>
         {!trashed && (
           <>
@@ -168,47 +226,37 @@ export function NoteView({ note }: { note: NoteMeta }) {
             >
               <I.Pick filled={note.important} size={17} />
             </button>
+            <span className="bar-sep" />
+            <button className="icon-btn hide-focus" aria-label="Insert image" title="Insert image" disabled={!editor} onClick={() => editor && COMMANDS.find((c) => c.id === 'image')!.run(editor)}>
+              <I.Image size={17} />
+            </button>
+            <MenuButton
+              label="Insert"
+              title="Insert a block (or type / in the text)"
+              className="icon-btn hide-focus"
+              icon={<I.Plus size={18} />}
+              items={() => [
+                { heading: 'Insert' },
+                ...INSERTABLE.map((id) => {
+                  const c = COMMANDS.find((x) => x.id === id)!
+                  return { label: c.label, icon: c.icon, hint: c.hint, onSelect: () => editor && c.run(editor) }
+                }),
+              ]}
+            />
           </>
         )}
         <button
           className="icon-btn"
           aria-label={focus ? 'Exit focus mode' : 'Focus mode'}
-          title={focus ? 'Exit focus (Ctrl \\)' : 'Focus mode (Ctrl \\)'}
+          title={focus ? `Exit focus (${MOD} \\ or Esc)` : `Focus mode (${MOD} \\)`}
           onClick={() => set({ focus: !focus })}
         >
           {focus ? <I.Collapse size={16} /> : <I.Expand size={16} />}
         </button>
-        <MenuButton
-          label="Note options"
-          icon={<I.More size={17} />}
-          items={[
-            !trashed && { label: 'Move to', icon: <I.Move />, onSelect: () => act.moveNote(note) },
-            !trashed && {
-              label: 'Insert table',
-              icon: <I.Table />,
-              onSelect: () => editorRef.current?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-            },
-            !trashed && { label: 'Insert image', icon: <I.Image />, onSelect: () => fileRef.current?.click() },
-            !trashed && inTable() && { label: 'Add column', icon: <I.Plus />, onSelect: () => editorRef.current?.chain().focus().addColumnAfter().run() },
-            !trashed && inTable() && { label: 'Remove table', icon: <I.Trash />, onSelect: () => editorRef.current?.chain().focus().deleteTable().run() },
-            'sep',
-            { label: 'History', icon: <I.Clock />, onSelect: () => (flush(), setHistory(true)) },
-            {
-              label: 'Copy as Markdown',
-              icon: <I.Notes />,
-              onSelect: async () => {
-                const b = await loadBody(note.id)
-                await navigator.clipboard?.writeText(`# ${title || 'Untitled'}\n\n${toMarkdown(b?.content ?? null)}`)
-                toast('Copied as Markdown')
-              },
-            },
-            !trashed && 'sep',
-            !trashed && { label: 'Move to Trash', icon: <I.Trash />, danger: true, onSelect: () => (flush(), act.trashNote(note)) },
-          ]}
-        />
+        <MenuButton label="Note options" icon={<I.More size={17} />} items={() => meta(note)} />
       </div>
 
-      <div className="pane-scroll">
+      <div className="pane-scroll" ref={scroller}>
         {trashed && (
           <div className="trash-banner">
             <I.Trash size={16} />
@@ -223,18 +271,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
           </div>
         )}
 
-        <article className={'sheet' + (settings.width === 'wide' ? ' wide' : '')}>
-          {path.length > 0 && (
-            <div className="crumbs">
-              {path.map((p, i) => (
-                <span key={p.id} className="crumb">
-                  {i > 0 && <span>/</span>}
-                  <button onClick={() => act.openProject(p.id)}>{p.name}</button>
-                </span>
-              ))}
-            </div>
-          )}
-
+        <article className={'sheet' + (focus && settings.typewriter ? ' typewriter' : '')}>
           <textarea
             ref={titleRef}
             className="title-input"
@@ -252,53 +289,64 @@ export function NoteView({ note }: { note: NoteMeta }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === title.length)) {
                 e.preventDefault()
-                document.querySelector<HTMLElement>('.prose')?.focus()
+                // The body may still be loading: focus it as soon as it is ready.
+                if (editor) focusStart(editor)
+                else wantBody.current = true
               }
             }}
           />
 
-          <div className="sheet-meta">
+          <div className="doc-meta">
+            {note.starred && (
+              <span className="meta-flag star" title="Starred">
+                <I.Star filled size={12} /> Starred
+              </span>
+            )}
+            {note.important && (
+              <span className="meta-flag pick" title="Important">
+                <I.Pick filled size={12} /> Important
+              </span>
+            )}
             <span title={`Created ${fullDate(note.createdAt)}`}>Edited {relativeTime(note.updatedAt)}</span>
-            <span>·</span>
-            <span>{minutes > 1 ? `${minutes} min read` : words}</span>
+            <span className="dot">·</span>
+            <span>{plural(count, 'word')}</span>
+            {count > 0 && (
+              <>
+                <span className="dot">·</span>
+                <span>{minutes} min read</span>
+              </>
+            )}
           </div>
+          <TagEditor note={note} readOnly={trashed} />
 
           {body ? (
             <Body
               key={reloadKey}
               initial={body.content as JSONContent | null}
               editable={!trashed}
-              className={`prose size-${settings.textSize}${settings.bodyFont === 'sans' ? ' sans' : ''}`}
+              className="prose"
               onChange={(j, t) => onBodyChange.current(j, t)}
               onReady={(ed) => {
-                editorRef.current = ed
                 setEditor(ed)
+                if (wantBody.current) {
+                  wantBody.current = false
+                  focusStart(ed)
+                }
               }}
             />
           ) : (
-            <div className="prose loading" aria-busy="true" />
+            <div className="prose loading" aria-busy="true">
+              <span className="skeleton" />
+              <span className="skeleton short" />
+              <span className="skeleton" />
+            </div>
           )}
+
+          <Backlinks noteId={note.id} />
         </article>
       </div>
-      <Outline editor={editor} />
-
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-        hidden
-        onChange={async (e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (!f) return
-          try {
-            const src = await uploadImage(f)
-            editorRef.current?.chain().focus().setImage({ src, alt: f.name.replace(/\.[^.]+$/, '') }).run()
-          } catch (err) {
-            toast(`Could not add that image: ${(err as Error).message}`)
-          }
-        }}
-      />
+      {!focus && <Outline editor={editor} />}
+      {focus && settings.focusCount && <div className="focus-count">{plural(count, 'word')}</div>}
 
       {history && (
         <HistoryDialog
@@ -311,5 +359,40 @@ export function NoteView({ note }: { note: NoteMeta }) {
         />
       )}
     </main>
+  )
+}
+
+/** Notes that link here. */
+function Backlinks({ noteId }: { noteId: string }) {
+  const lib = useLibrary()
+  const [ids, setIds] = useState<string[]>([])
+  useEffect(() => {
+    let live = true
+    const load = () =>
+      api<NoteMeta[]>('GET', `/notes/${noteId}/backlinks`).then(
+        (r) => live && setIds(r.map((n) => n.id)),
+        () => {},
+      )
+    load()
+    const onRemote = (ev: Event) => (ev as CustomEvent<ChangeEvent>).detail.entity === 'note' && load()
+    remote.addEventListener('change', onRemote)
+    return () => {
+      live = false
+      remote.removeEventListener('change', onRemote)
+    }
+  }, [noteId])
+  const notes = ids.map((i) => lib.noteById.get(i)).filter((n): n is NoteMeta => !!n && n.deletedAt === null)
+  if (!notes.length) return null
+  return (
+    <section className="backlinks" aria-label="Linked from">
+      <h2>Linked from</h2>
+      {notes.map((n) => (
+        <button key={n.id} className="backlink" onClick={() => act.openNoteById(n.id)}>
+          <I.Notes size={15} />
+          <span className="bl-title">{n.title || 'Untitled'}</span>
+          <span className="bl-sub">{n.excerpt}</span>
+        </button>
+      ))}
+    </section>
   )
 }

@@ -23,8 +23,9 @@ import { api, ApiError, clientId, OfflineError } from './api'
 /* ------------------------------------------------------------------ */
 
 export type Op =
-  | { kind: 'createNote'; note: Pick<NoteMeta, 'id' | 'projectId' | 'starred' | 'important'> & { title: string; createdAt: number } }
-  | { kind: 'patchNote'; id: string; patch: Partial<Pick<NoteMeta, 'title' | 'projectId' | 'starred' | 'important'>> }
+  | { kind: 'createNote'; note: Pick<NoteMeta, 'id' | 'projectId' | 'starred' | 'important'> & { title: string; createdAt: number; tags?: string[] } }
+  | { kind: 'patchNote'; id: string; patch: Partial<Pick<NoteMeta, 'title' | 'projectId' | 'starred' | 'important' | 'tags'>> }
+  | { kind: 'setTagColor'; name: string; color: string | null }
   | { kind: 'saveBody'; id: string; title?: string; content: DocNode; text: string; baseVersion?: number }
   | { kind: 'trashNote'; id: string }
   | { kind: 'restoreNote'; id: string }
@@ -55,6 +56,7 @@ interface Data {
   seq: number
   projects: Project[]
   notes: NoteMeta[]
+  tagColors: Record<string, string>
 }
 
 function subtree(projects: Project[], root: string) {
@@ -106,6 +108,12 @@ export function applyOp(d: Data, op: Op): Data {
     case 'createProject':
       if (d.projects.some((p) => p.id === op.project.id)) return d
       return { ...d, projects: [...d.projects, { ...op.project, starred: false, createdAt: now, updatedAt: now, version: 0 }] }
+    case 'setTagColor': {
+      const tagColors = { ...d.tagColors }
+      if (op.color) tagColors[op.name.toLowerCase()] = op.color
+      else delete tagColors[op.name.toLowerCase()]
+      return { ...d, tagColors }
+    }
     case 'patchProject':
       return { ...d, projects: d.projects.map((p) => (p.id === op.id ? { ...p, ...op.patch, updatedAt: now } : p)) }
     case 'deleteProject': {
@@ -114,6 +122,7 @@ export function applyOp(d: Data, op: Op): Data {
         projects: d.projects.filter((p) => !ids.has(p.id)),
         notes: d.notes.map((n) => (n.projectId && ids.has(n.projectId) && n.deletedAt === null ? { ...n, deletedAt: now } : n)),
         seq: d.seq,
+        tagColors: d.tagColors,
       }
     }
   }
@@ -139,6 +148,8 @@ function request(op: Op): [string, string, unknown?] {
       return ['POST', '/projects', op.project]
     case 'patchProject':
       return ['PATCH', `/projects/${op.id}`, op.patch]
+    case 'setTagColor':
+      return ['PUT', `/tags/${encodeURIComponent(op.name)}`, { color: op.color }]
     case 'deleteProject':
       return ['DELETE', `/projects/${op.id}`]
   }
@@ -165,9 +176,10 @@ export const useSync = create<SyncState>(() => ({
   seq: 0,
   projects: [],
   notes: [],
+  tagColors: {},
 }))
 
-let server: Data = { seq: 0, projects: [], notes: [] }
+let server: Data = { seq: 0, projects: [], notes: [], tagColors: {} }
 let queue: QueuedOp[] = []
 /** Resolves once a queued change is safely in IndexedDB. */
 const saved = new WeakMap<QueuedOp, Promise<number | undefined>>()
@@ -191,7 +203,7 @@ export function refresh(): Promise<void> {
   fetching = (async () => {
     try {
       const lib = await api<Library>('GET', '/library')
-      server = lib
+      server = { ...lib, tagColors: lib.tagColors ?? {} }
       useSync.setState({ status: 'online', ready: true, lastError: null })
       recompute()
       local.kv.put({ key: 'library', value: lib }).catch(() => {})
@@ -243,6 +255,8 @@ async function flush() {
           bodyVersions.set(item.op.id, res.version)
           local.bodies.put(res).catch(() => {})
         }
+        // Keep the confirmed change on screen until the next library fetch includes it.
+        server = applyOp(server, item.op)
         backoff = 1000
         if (useSync.getState().status !== 'online') useSync.setState({ status: 'online' })
       } catch (e) {
@@ -388,7 +402,7 @@ export async function start() {
     const cached = (await local.kv.get('library'))?.value as Library | undefined
     queue = await local.outbox.orderBy('qid').toArray()
     if (cached) {
-      server = cached
+      server = { ...cached, tagColors: cached.tagColors ?? {}, notes: cached.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
       useSync.setState({ ready: true })
     }
     recompute()

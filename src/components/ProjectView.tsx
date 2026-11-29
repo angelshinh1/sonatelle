@@ -5,6 +5,9 @@ import { useStore } from '../store'
 import * as act from '../actions'
 import { plural, relativeTime } from '../lib/text'
 import { MenuButton } from './Menu'
+import { openContextMenu } from './ContextMenu'
+import { TagChip } from './Tags'
+import { noteMenu } from '../noteMenu'
 import { dragNote, dragProject, projectMenu, useDrop } from './Sidebar'
 import * as I from './Icons'
 
@@ -12,7 +15,6 @@ import * as I from './Icons'
 export function ProjectView({ project: p }: { project: Project }) {
   const lib = useLibrary()
   const set = useStore((s) => s.set)
-  const wide = useStore((s) => s.settings.width === 'wide')
   const path = projectPath(lib.projects, p.parentId)
   const kids = lib.children.get(p.id) ?? []
   const notes = lib.notesIn.get(p.id) ?? []
@@ -42,7 +44,7 @@ export function ProjectView({ project: p }: { project: Project }) {
       </div>
 
       <div className="pane-scroll">
-        <article className={'sheet project-sheet' + (wide ? ' wide' : '')}>
+        <article className="sheet project-sheet">
           <div className="crumbs">
             {path.length ? (
               path.map((x, i) => (
@@ -205,14 +207,23 @@ function SubProject({ p }: { p: Project }) {
   )
 }
 
-function NoteCard({ n }: { n: NoteMeta }) {
-  const openNote = useStore((s) => s.openNote)
+export function NoteCard({ n, showProject }: { n: NoteMeta; showProject?: boolean }) {
+  const lib = useLibrary()
+  const where = showProject ? projectPath(lib.projects, n.projectId).map((p) => p.name).join(' / ') : ''
   return (
-    <div className="p-row note">
-      <button className="p-row-main" draggable onDragStart={(e) => dragNote(e, n.id)} onClick={() => openNote(n.id)}>
+    <div className="p-row note" onContextMenu={(e) => openContextMenu(e, noteMenu(n, { open: true }))}>
+      <button className="p-row-main" draggable onDragStart={(e) => dragNote(e, n.id)} onClick={() => act.openNoteById(n.id)}>
         <span className="p-row-text">
           <span className={'p-row-title' + (n.title ? '' : ' untitled')}>{n.title || 'Untitled'}</span>
           {n.excerpt && <span className="p-row-sub two">{n.excerpt}</span>}
+          {(n.tags.length > 0 || where) && (
+            <span className="p-row-tags">
+              {where && <span className="p-row-where">{where}</span>}
+              {n.tags.map((t) => (
+                <TagChip key={t} name={t} small />
+              ))}
+            </span>
+          )}
         </span>
         <span className="p-row-meta">{relativeTime(n.updatedAt)}</span>
       </button>
@@ -235,16 +246,7 @@ function NoteCard({ n }: { n: NoteMeta }) {
         >
           <I.Pick filled={n.important} size={15} />
         </button>
-        <MenuButton
-          label={`${n.title || 'Untitled'} options`}
-          icon={<I.More size={16} />}
-          items={[
-            { label: 'Open', icon: <I.Notes />, onSelect: () => openNote(n.id) },
-            { label: 'Move to', icon: <I.Move />, onSelect: () => act.moveNote(n) },
-            'sep',
-            { label: 'Move to Trash', icon: <I.Trash />, danger: true, onSelect: () => act.trashNote(n) },
-          ]}
-        />
+        <MenuButton label={`${n.title || 'Untitled'} options`} icon={<I.More size={16} />} items={() => noteMenu(n, { open: true })} />
       </div>
     </div>
   )
