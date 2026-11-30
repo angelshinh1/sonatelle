@@ -63,6 +63,8 @@ export function useLibrary(): Library {
       if (!notesIn.has(n.projectId)) notesIn.set(n.projectId, [])
       notesIn.get(n.projectId)!.push(n)
     }
+    // Inside a project, notes stay in the order they were created, so edits do not reshuffle them.
+    for (const list of notesIn.values()) list.sort((a, b) => a.createdAt - b.createdAt)
     const tags = new Map<string, TagInfo>()
     for (const n of live)
       for (const t of n.tags ?? []) {
