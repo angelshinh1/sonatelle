@@ -281,6 +281,13 @@ describe('mcp', () => {
     expect(await call('get_revision', { revisionId: revs[0].revisionId })).toContain(md)
     await call('restore_revision', { id, revisionId: revs[0].revisionId })
     expect(await call('get_note', { id })).not.toContain('later')
+
+    await call('define_term', { term: 'Capo', definition: 'A clamp across the strings.' })
+    await call('define_term', { term: 'capo', definition: 'Raises the pitch of every string.' })
+    expect(JSON.parse(await call('list_glossary', {}))).toEqual({ capo: 'Raises the pitch of every string.' })
+    expect((await svc.library()).glossary).toEqual({ capo: 'Raises the pitch of every string.' })
+    await call('define_term', { term: 'CAPO', definition: '' })
+    expect(JSON.parse(await call('list_glossary', {}))).toEqual({})
     await client.close()
   })
 })

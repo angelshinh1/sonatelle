@@ -204,6 +204,18 @@ export function setTagColor(name: string, color: string | null) {
   mutate({ kind: 'setTagColor', name, color })
 }
 
+/** Adds a glossary term, or changes its definition. */
+export async function defineTerm(term: string) {
+  const t = term.trim().replace(/\s+/g, ' ')
+  if (!t) return
+  if (t.length > 80) return toast('Pick a shorter term, up to 80 characters.')
+  const known = Object.entries(useSync.getState().glossary).find(([k]) => k.toLowerCase() === t.toLowerCase())
+  const definition = await ask.prompt({ title: known ? `Edit “${known[0]}”` : `Define “${t}”`, body: 'It is underlined in your notes, with this definition on hover.', initial: known?.[1], placeholder: 'What it means', confirm: 'Save' })
+  if (definition) mutate({ kind: 'setGlossary', term: known?.[0] ?? t, definition })
+}
+
+export const removeTerm = (term: string) => mutate({ kind: 'setGlossary', term, definition: null })
+
 export const editTags = (n: NoteMeta) => ask.tags({ noteId: n.id })
 
 /** Copies a link that pastes into any note as a link to this one. */

@@ -76,8 +76,11 @@ Done (Sonatelle 2.0, November 2026):
   and recent searches.
 - **Data:** Markdown conventions for everything the editor makes (see README table); migration 3 turned
   agent-written `> **Title**` quotes into callouts, with history kept; export and import carry tags.
-- **MCP:** 16 tools, including `list_tags`, `get_revision`, and project and tag filters on search.
-  Connected in Claude Code at user scope as `sonatelle`.
+- **MCP:** 18 tools, including `list_tags`, `get_revision`, `list_glossary`, `define_term`, and project and tag
+  filters on search. Connected in Claude Code at user scope as `sonatelle`.
+- **Glossary** (DB migration 4): terms with your own definitions, added from the selection toolbar's more
+  menu and managed in Settings, Writing. Terms are underlined in notes (a decoration, not stored in the
+  note) with the definition on hover.
 - **Backups:** Markdown mirror pushes to a private GitHub repo (set in `.env`) with a write deploy key
   in `data/.ssh/`.
 - **Fixes:** paragraphs could round-trip into quotes; double-escaped entities from Markdown; underline

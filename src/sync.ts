@@ -26,6 +26,7 @@ export type Op =
   | { kind: 'createNote'; note: Pick<NoteMeta, 'id' | 'projectId' | 'starred' | 'important'> & { title: string; createdAt: number; tags?: string[] } }
   | { kind: 'patchNote'; id: string; patch: Partial<Pick<NoteMeta, 'title' | 'projectId' | 'starred' | 'important' | 'tags'>> }
   | { kind: 'setTagColor'; name: string; color: string | null }
+  | { kind: 'setGlossary'; term: string; definition: string | null }
   | { kind: 'saveBody'; id: string; title?: string; content: DocNode; text: string; baseVersion?: number }
   | { kind: 'trashNote'; id: string }
   | { kind: 'restoreNote'; id: string }
@@ -57,6 +58,7 @@ interface Data {
   projects: Project[]
   notes: NoteMeta[]
   tagColors: Record<string, string>
+  glossary: Record<string, string>
 }
 
 function subtree(projects: Project[], root: string) {
@@ -114,6 +116,12 @@ export function applyOp(d: Data, op: Op): Data {
       else delete tagColors[op.name.toLowerCase()]
       return { ...d, tagColors }
     }
+    case 'setGlossary': {
+      const k = op.term.toLowerCase()
+      const glossary = Object.fromEntries(Object.entries(d.glossary).filter(([t]) => t.toLowerCase() !== k))
+      if (op.definition) glossary[op.term] = op.definition
+      return { ...d, glossary }
+    }
     case 'patchProject':
       return { ...d, projects: d.projects.map((p) => (p.id === op.id ? { ...p, ...op.patch, updatedAt: now } : p)) }
     case 'deleteProject': {
@@ -123,6 +131,7 @@ export function applyOp(d: Data, op: Op): Data {
         notes: d.notes.map((n) => (n.projectId && ids.has(n.projectId) && n.deletedAt === null ? { ...n, deletedAt: now } : n)),
         seq: d.seq,
         tagColors: d.tagColors,
+        glossary: d.glossary,
       }
     }
   }
@@ -148,6 +157,8 @@ function request(op: Op): [string, string, unknown?] {
       return ['POST', '/projects', op.project]
     case 'patchProject':
       return ['PATCH', `/projects/${op.id}`, op.patch]
+    case 'setGlossary':
+      return ['PUT', `/glossary/${encodeURIComponent(op.term)}`, { definition: op.definition }]
     case 'setTagColor':
       return ['PUT', `/tags/${encodeURIComponent(op.name)}`, { color: op.color }]
     case 'deleteProject':
@@ -177,9 +188,10 @@ export const useSync = create<SyncState>(() => ({
   projects: [],
   notes: [],
   tagColors: {},
+  glossary: {},
 }))
 
-let server: Data = { seq: 0, projects: [], notes: [], tagColors: {} }
+let server: Data = { seq: 0, projects: [], notes: [], tagColors: {}, glossary: {} }
 let queue: QueuedOp[] = []
 /** Resolves once a queued change is safely in IndexedDB. */
 const saved = new WeakMap<QueuedOp, Promise<number | undefined>>()
@@ -204,7 +216,7 @@ export function refresh(): Promise<void> {
     try {
       const lib = await api<Library>('GET', '/library')
       // An older server sends no tags; treat that as none.
-      server = { ...lib, tagColors: lib.tagColors ?? {}, notes: lib.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
+      server = { ...lib, tagColors: lib.tagColors ?? {}, glossary: lib.glossary ?? {}, notes: lib.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
       useSync.setState({ status: 'online', ready: true, lastError: null })
       recompute()
       local.kv.put({ key: 'library', value: lib }).catch(() => {})
@@ -403,7 +415,7 @@ export async function start() {
     const cached = (await local.kv.get('library'))?.value as Library | undefined
     queue = await local.outbox.orderBy('qid').toArray()
     if (cached) {
-      server = { ...cached, tagColors: cached.tagColors ?? {}, notes: cached.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
+      server = { ...cached, tagColors: cached.tagColors ?? {}, glossary: cached.glossary ?? {}, notes: cached.notes.map((n) => ({ ...n, tags: n.tags ?? [] })) }
       useSync.setState({ ready: true })
     }
     recompute()

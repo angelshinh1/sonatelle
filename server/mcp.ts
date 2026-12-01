@@ -83,7 +83,9 @@ export function buildMcpServer(svc: Service, config: Config) {
         'words someone actually said or wrote. Collapsible sections are <details><summary>Title</summary> ... </details>. ' +
         'Link to another note with [Its title](sonatelle:note/<id>). Text colour, underline and similar styling appear as ' +
         'inline HTML (<span style="color: ...">, <u>); keep it when rewriting a note so the formatting survives. ' +
-        'Lines like <!-- sonatelle {...} --> hold layout (image size, alignment) for the block after them; keep them too.',
+        'Lines like <!-- sonatelle {...} --> hold layout (image size, alignment) for the block after them; keep them too. ' +
+        'The person keeps a glossary of terms with their own definitions (list_glossary, define_term); terms are ' +
+        'underlined in notes automatically, so never mark them up in Markdown.',
     },
   )
 
@@ -241,6 +243,27 @@ export function buildMcpServer(svc: Service, config: Config) {
           .filter((n) => (tag === undefined ? true : n.tags.some((t) => t.toLowerCase() === tag.replace(/^#/, '').toLowerCase())))
           .slice(0, limit ?? 50)
         return json(list.map((n) => noteLine(lib, n)))
+      }),
+  )
+
+  server.registerTool(
+    'list_glossary',
+    { title: 'List glossary', description: 'Every glossary term with its definition. Terms are underlined wherever they appear in notes.', inputSchema: {}, annotations: ro },
+    () => guard(async () => json((await svc.library()).glossary)),
+  )
+
+  server.registerTool(
+    'define_term',
+    {
+      title: 'Define a glossary term',
+      description: 'Adds a term to the glossary, or replaces its definition (matching is case-insensitive). An empty definition removes the term.',
+      inputSchema: { term: z.string().min(1).max(80), definition: z.string().max(2000) },
+      annotations: rw,
+    },
+    ({ term, definition }) =>
+      guard(() => {
+        svc.setGlossaryTerm(term, definition || null, SOURCE)
+        return text(definition.trim() ? `Defined "${term.trim()}".` : `Removed "${term.trim()}".`)
       }),
   )
 

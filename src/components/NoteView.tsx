@@ -156,9 +156,16 @@ export function NoteView({ note }: { note: NoteMeta }) {
   // Typewriter mode: in focus, keep the line being written near the middle.
   useEffect(() => {
     if (!editor || !focus || !settings.typewriter) return
+    // Only follow the keyboard: clicking or selecting text (to copy, say) must not move the page.
+    let pointer = false
+    const dom = editor.view.dom
+    const onPointer = () => (pointer = true)
+    const onKey = () => (pointer = false)
+    dom.addEventListener('pointerdown', onPointer)
+    dom.addEventListener('keydown', onKey)
     const center = () => {
       const el = scroller.current
-      if (!el || !editor.isFocused) return
+      if (!el || !editor.isFocused || pointer || !editor.state.selection.empty) return
       const at = editor.view.coordsAtPos(editor.state.selection.head)
       const box = el.getBoundingClientRect()
       el.scrollTop += at.top - (box.top + box.height * 0.45)
@@ -166,6 +173,8 @@ export function NoteView({ note }: { note: NoteMeta }) {
     editor.on('selectionUpdate', center)
     editor.on('update', center)
     return () => {
+      dom.removeEventListener('pointerdown', onPointer)
+      dom.removeEventListener('keydown', onKey)
       editor.off('selectionUpdate', center)
       editor.off('update', center)
     }

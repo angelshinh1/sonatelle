@@ -188,6 +188,12 @@ export function apiRoutes(d: Deps) {
     return c.body(null, 204)
   })
 
+  api.put('/glossary/:term', async (c) => {
+    const { definition } = z.object({ definition: z.string().max(2000).nullable() }).parse(await c.req.json())
+    svc.setGlossaryTerm(decodeURIComponent(c.req.param('term')), definition, sourceOf(c))
+    return c.body(null, 204)
+  })
+
   api.get('/notes/:id/revisions', (c) => c.json(svc.revisions(c.req.param('id'))))
   api.get('/revisions/:rid', (c) => c.json(svc.revision(Number(c.req.param('rid')))))
   api.post('/notes/:id/revisions/:rid/restore', (c) => c.json(svc.restoreRevision(c.req.param('id'), Number(c.req.param('rid')), sourceOf(c))))

@@ -128,7 +128,7 @@ export class Service {
   library(): Promise<Library> {
     const seq = this.seq
     return this.cache.read<Library>(`lib:s${seq}`, () =>
-      this.readDb('library', (db) => ({ seq, projects: repo.listProjects(db), notes: repo.listNoteMeta(db), tagColors: repo.listTagColors(db) })),
+      this.readDb('library', (db) => ({ seq, projects: repo.listProjects(db), notes: repo.listNoteMeta(db), tagColors: repo.listTagColors(db), glossary: repo.listGlossary(db) })),
     ) as Promise<Library>
   }
 
@@ -172,6 +172,18 @@ export class Service {
     this.write(source, (emit) => {
       repo.setTagColor(this.db, tag, color)
       emit('tag.updated', 'library', tag.toLowerCase())
+    })
+  }
+
+  /** Adds or changes a term; an empty definition removes it. */
+  setGlossaryTerm(term: string, definition: string | null, source: string) {
+    const t = term.trim().replace(/\s+/g, ' ')
+    if (!t || t.length > 80) throw new AppError(400, 'A term needs 1 to 80 characters')
+    const d = definition?.trim() || null
+    if (d && d.length > 2000) throw new AppError(400, 'Keep a definition under 2000 characters')
+    this.write(source, (emit) => {
+      repo.setGlossaryTerm(this.db, t, d)
+      emit('glossary.updated', 'library', t.toLowerCase())
     })
   }
 
