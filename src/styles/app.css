@@ -2162,3 +2162,80 @@ p.s-desc .kbd {
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Export as PDF (print). Options arrive as classes on <html>.         */
+/* ------------------------------------------------------------------ */
+
+.pdf-dialog p {
+  margin-bottom: 6px;
+}
+.pdf-dialog .setting {
+  padding: 9px 0;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .app,
+  .pane,
+  .pane-scroll {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .sidebar,
+  .resizer,
+  .nav-scrim,
+  .pane-bar,
+  .outline,
+  .focus-count,
+  .backlinks,
+  .trash-banner,
+  .block-handle,
+  .drop-line,
+  .bubble,
+  .scrim,
+  .toast,
+  .tag-add,
+  .tag-add-btn,
+  .code-copy,
+  .code-head select,
+  .bm-edit,
+  .img-handle,
+  .gloss-tip,
+  .pdf-no-title .title-input,
+  .pdf-no-details .doc-meta,
+  .pdf-no-details .tag-row {
+    display: none !important;
+  }
+  .sheet {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .pdf-expand .prose .details [data-type='detailsContent'] {
+    display: block !important;
+  }
+  /* Keep things whole across pages, and headings with what follows them. */
+  .prose img,
+  .prose pre,
+  .prose blockquote,
+  .prose .callout,
+  .prose .bookmark,
+  .prose tr,
+  .prose .tiptap-mathematics-render {
+    break-inside: avoid;
+  }
+  .prose h1,
+  .prose h2,
+  .prose h3 {
+    break-after: avoid;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

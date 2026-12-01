@@ -27,6 +27,7 @@ export function noteMenu(n: NoteMeta, opts: { flush?: () => void; onHistory?: ()
     opts.onHistory && { label: 'History', icon: <I.Clock />, onSelect: opts.onHistory },
     { label: 'Copy as Markdown', icon: <I.Notes />, onSelect: () => (opts.flush?.(), act.copyMarkdown(n)) },
     { label: 'Export as Markdown', icon: <I.Download />, onSelect: () => (opts.flush?.(), act.exportNote(n)) },
+    { label: 'Export as PDF', icon: <I.Download />, onSelect: () => act.exportPdf(n) },
     'sep',
     {
       label: 'Move to Trash',

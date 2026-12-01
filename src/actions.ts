@@ -174,6 +174,12 @@ export function openNoteById(id: string) {
   useStore.getState().openNote(id)
 }
 
+/** Opens the note and its Export as PDF dialog (printing needs the note on screen). */
+export function exportPdf(n: NoteMeta) {
+  openNoteById(n.id)
+  useStore.getState().set({ pdfFor: n.id, focus: false })
+}
+
 export async function renameNote(n: NoteMeta) {
   const sel = useStore.getState().selection
   if (sel?.kind === 'note' && sel.id === n.id) {

@@ -19,6 +19,7 @@ import { noteMenu } from '../noteMenu'
 import { COMMANDS, MOD } from '../editor/commands'
 import * as I from './Icons'
 import { NavButton } from './Sidebar'
+import { PdfDialog } from './PdfDialog'
 
 const SAVE_DELAY = 450
 
@@ -33,6 +34,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
   const lib = useLibrary()
   const settings = useStore((s) => s.settings)
   const focus = useStore((s) => s.focus)
+  const pdfFor = useStore((s) => s.pdfFor)
   const set = useStore((s) => s.set)
   const status = useSync((s) => s.status)
   const queued = useSync((s) => s.pending)
@@ -354,6 +356,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
         </article>
       </div>
       {!focus && <Outline editor={editor} />}
+      {pdfFor === note.id && <PdfDialog note={note} onClose={() => set({ pdfFor: null })} />}
       {focus && settings.focusCount && <div className="focus-count">{plural(count, 'word')}</div>}
 
       {history && (

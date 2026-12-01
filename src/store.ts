@@ -130,6 +130,8 @@ interface State extends UiPersisted {
   focusTitleOf: string | null
   /** The theme actually showing, after resolving "system". */
   dark: boolean
+  /** The note whose Export as PDF dialog is open. */
+  pdfFor: string | null
 
   select: (s: Selection) => void
   openNote: (id: string | null) => void
@@ -141,7 +143,7 @@ interface State extends UiPersisted {
   openTag: (name: string) => void
   /** Hides or shows the sidebar: folds it on wide screens, opens or closes the drawer on narrow ones. */
   toggleSidebar: () => void
-  set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark'>>) => void
+  set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark' | 'pdfFor'>>) => void
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -152,6 +154,7 @@ export const useStore = create<State>((set, get) => ({
   searchOpen: false,
   settingsOpen: false,
   focusTitleOf: null,
+  pdfFor: null,
   dark: typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
 
   select: (selection) => set({ selection, navOpen: false }),
