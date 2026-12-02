@@ -32,8 +32,8 @@ tones in light and dark, calm serif reading, and agents that can write alongside
   Hide the whole sidebar with the panel icon at its top (or `Ctrl Shift \`); the same icon at the top
   left of the page brings it back.
   Projects nest as deep as you like. Drag notes and projects to move them. Right-click a note for
-  rename, duplicate, move, star, tags, copy link, export (Markdown, or PDF with paper, orientation,
-  margins, text size and what to include) and trash.
+  rename, duplicate, move, star, tags, copy link, export (Markdown, or a PDF made on the server, with paper,
+  orientation, margins, text size and what to include) and trash.
 - **Tags** with colours, autocomplete and a page per tag.
 - **Search** with `Ctrl K`: full text with highlighted snippets, filters for project, tag and date,
   and your recent searches. New note with `Alt N`.

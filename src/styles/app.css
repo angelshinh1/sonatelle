@@ -2164,9 +2164,26 @@ p.s-desc .kbd {
 }
 
 /* ------------------------------------------------------------------ */
-/* Export as PDF (print). Options arrive as classes on <html>.         */
+/* Printing, and the page the server prints PDFs from (print.html)    */
 /* ------------------------------------------------------------------ */
 
+.print-page .print-sheet {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.print-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 560;
+  font-size: 2.1em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.print-sheet > .doc-meta {
+  margin-bottom: 4px;
+}
 .pdf-dialog p {
   margin-bottom: 6px;
 }
@@ -2204,10 +2221,7 @@ p.s-desc .kbd {
   .code-head,
   .bm-edit,
   .img-handle,
-  .gloss-tip,
-  .pdf-no-title .title-input,
-  .pdf-no-details .doc-meta,
-  .pdf-no-details .tag-row {
+  .gloss-tip {
     display: none !important;
   }
   .sheet {

@@ -226,6 +226,16 @@ describe('tags and links', () => {
   })
 })
 
+describe('pdf', () => {
+  it('validates options and says clearly when Chromium is missing', async () => {
+    const { PdfOptions, renderPdf } = await import('../server/pdf.ts')
+    expect(PdfOptions.parse({})).toMatchObject({ paper: 'A4', margins: 'normal', title: true })
+    expect(() => PdfOptions.parse({ paper: 'A3' })).toThrow()
+    const note = { id: 'x', title: 'T', content: null, tags: [] } as never
+    await expect(renderPdf({ chromiumPath: '/nowhere/chromium', port: 1 } as never, note, PdfOptions.parse({}))).rejects.toMatchObject({ status: 503 })
+  })
+})
+
 describe('migrations', () => {
   it('turns agent-written quote callouts into callouts and keeps the old version in history', async () => {
     const { svc, opened } = boot()

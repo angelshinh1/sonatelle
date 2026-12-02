@@ -8,6 +8,8 @@ if [ "$(id -u)" = "0" ]; then
     mkdir -p "$d"
     chown node:node "$d"
   done
+  # The node user's own home, so tools that write there (Chromium for PDFs) can.
+  export HOME=/home/node
   exec setpriv --reuid=node --regid=node --init-groups "$@"
 fi
 exec "$@"

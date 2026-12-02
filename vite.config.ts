@@ -16,5 +16,6 @@ export default defineConfig({
     },
   },
   // The editor (ProseMirror) is most of the bundle; one chunk is fine for a notes app.
-  build: { chunkSizeWarningLimit: 1100 },
+  // print.html is the page the server prints notes from for PDF export.
+  build: { chunkSizeWarningLimit: 1100, rollupOptions: { input: { main: 'index.html', print: 'print.html' } } },
 })

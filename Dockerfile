@@ -9,8 +9,9 @@ RUN npm run build
 
 FROM node:24-slim
 # git is for the Markdown mirror backup; ssh lets it push over SSH if you prefer that.
+# chromium prints notes for Export as PDF.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git openssh-client ca-certificates \
+ && apt-get install -y --no-install-recommends git openssh-client ca-certificates chromium \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /data && chown node:node /data
 WORKDIR /app

@@ -8,6 +8,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z, ZodError } from 'zod'
 import type { DocNode } from '../shared/markdown.ts'
 import type { Health } from '../shared/types.ts'
+import { PdfOptions, renderPdf } from './pdf.ts'
 import { checkToken, isAuthed, requireAuth, sessionValue, SESSION_COOKIE } from './auth.ts'
 import type { Backups } from './backup.ts'
 import type { Cache } from './cache.ts'
@@ -172,6 +173,15 @@ export function apiRoutes(d: Deps) {
 
   api.post('/notes', async (c) => c.json(svc.createNote(NoteCreate.parse(await c.req.json()), sourceOf(c)), 201))
   api.get('/notes/:id', async (c) => c.json(await svc.note(c.req.param('id'))))
+  api.post('/notes/:id/pdf', async (c) => {
+    const opts = PdfOptions.parse(await c.req.json())
+    const note = await svc.note(c.req.param('id'))
+    const pdf = await renderPdf(config, note, opts)
+    const name = (note.title || 'Untitled').replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 120) || 'Untitled'
+    c.header('Content-Type', 'application/pdf')
+    c.header('Content-Disposition', `attachment; filename="note.pdf"; filename*=UTF-8''${encodeURIComponent(name)}.pdf`)
+    return c.body(pdf as Uint8Array<ArrayBuffer>)
+  })
   api.patch('/notes/:id', async (c) => c.json(svc.updateNote(c.req.param('id'), NotePatch.parse(await c.req.json()), sourceOf(c))))
   api.post('/notes/:id/trash', (c) => c.json(svc.trashNote(c.req.param('id'), sourceOf(c))))
   api.post('/notes/:id/restore', (c) => c.json(svc.restoreNote(c.req.param('id'), sourceOf(c))))

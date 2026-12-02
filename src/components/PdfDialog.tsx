@@ -1,15 +1,17 @@
 import { useState, type ReactNode } from 'react'
 import type { NoteMeta } from '../../shared/types.ts'
-import { Modal } from './Dialogs'
+import { clientId } from '../api'
+import { useStore } from '../store'
+import { useSync } from '../sync'
+import { Modal, toast } from './Dialogs'
 
 /*
- * Export as PDF through the browser's own print dialog ("Save as PDF"), which
- * keeps text selectable and maths, images and tables exactly as on screen.
- * The choices here become an @page rule and a few classes on <html> while printing.
+ * Export as PDF: the server prints the note in headless Chromium (server/pdf.ts)
+ * and the file downloads straight away, with no print window.
  */
 
 interface PdfOptions {
-  paper: 'A4' | 'letter'
+  paper: 'A4' | 'Letter'
   orientation: 'portrait' | 'landscape'
   margins: 'narrow' | 'normal' | 'wide'
   size: 'small' | 'medium' | 'large'
@@ -21,42 +23,38 @@ interface PdfOptions {
 
 const KEY = 'sonatelle:pdf'
 const DEFAULTS: PdfOptions = { paper: 'A4', orientation: 'portrait', margins: 'normal', size: 'medium', title: true, numbers: true, details: false, expand: true }
-const MARGINS = { narrow: '12mm', normal: '20mm', wide: '28mm' }
-const SIZES = { small: '10pt', medium: '11.5pt', large: '13pt' }
 
 function load(): PdfOptions {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    const saved = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    // Older saves spelled it "letter".
+    if (saved.paper !== 'A4') saved.paper = 'Letter'
+    return saved
   } catch {
     return DEFAULTS
   }
 }
 
-function print(o: PdfOptions, title: string) {
-  const root = document.documentElement
-  const was = { theme: root.dataset.theme, title: document.title, size: root.style.getPropertyValue('--body-size') }
-  const page = document.createElement('style')
-  // Any margin box turns off the browser's own header and footer (address, date, title).
-  const box = o.numbers ? '@bottom-center { content: counter(page) " / " counter(pages); font: 9pt sans-serif; color: #777; }' : '@bottom-center { content: ""; }'
-  page.textContent = `@page { size: ${o.paper} ${o.orientation}; margin: ${MARGINS[o.margins]}; ${box} }`
-  document.head.appendChild(page)
-  // Paper is white: print the light theme whatever is showing.
-  root.dataset.theme = 'light'
-  root.style.setProperty('--body-size', SIZES[o.size])
-  root.classList.add('printing', ...(o.title ? [] : ['pdf-no-title']), ...(o.details ? [] : ['pdf-no-details']), ...(o.expand ? ['pdf-expand'] : []))
-  // Browsers name the PDF after the page title.
-  document.title = title
-  const restore = () => {
-    window.removeEventListener('afterprint', restore)
-    page.remove()
-    root.classList.remove('printing', 'pdf-no-title', 'pdf-no-details', 'pdf-expand')
-    if (was.theme) root.dataset.theme = was.theme
-    root.style.setProperty('--body-size', was.size)
-    document.title = was.title
-  }
-  window.addEventListener('afterprint', restore)
-  // Let the theme and sizes settle before the print snapshot.
-  requestAnimationFrame(() => requestAnimationFrame(() => window.print()))
+/** Waits (briefly) for edits still on their way to the server, so the PDF has the latest words. */
+async function settled() {
+  for (let i = 0; i < 50 && useSync.getState().pending > 0; i++) await new Promise((r) => setTimeout(r, 100))
+}
+
+async function download(note: NoteMeta, o: PdfOptions) {
+  await settled()
+  const { bodyFont, preset } = useStore.getState().settings
+  const res = await fetch(`./api/notes/${note.id}/pdf`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-client-id': clientId },
+    body: JSON.stringify({ ...o, font: bodyFont, preset }),
+    credentials: 'same-origin',
+  })
+  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Export failed (${res.status})`)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob())
+  a.download = `${(note.title || 'Untitled').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)}.pdf`
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
 
 function Choice<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
@@ -88,17 +86,23 @@ export function PdfDialog({ note, onClose }: { note: NoteMeta; onClose: () => vo
       <button type="button" role="switch" aria-checked={o[k]} aria-label={label} className="switch" onClick={() => set({ [k]: !o[k] })} />
     </Row>
   )
-  const go = () => {
+  const [busy, setBusy] = useState(false)
+  const go = async () => {
     localStorage.setItem(KEY, JSON.stringify(o))
-    onClose()
-    print(o, note.title || 'Untitled')
+    setBusy(true)
+    try {
+      await download(note, o)
+      onClose()
+    } catch (e) {
+      toast(e instanceof TypeError ? 'The server is unreachable, so the PDF cannot be made right now.' : (e as Error).message)
+      setBusy(false)
+    }
   }
   return (
     <Modal label="Export as PDF" onClose={onClose} className="dialog pdf-dialog">
       <h3>Export as PDF</h3>
-      <p>Choose Save as PDF as the printer in the next window. If you still see the web address or date, turn off Headers and footers there.</p>
       <Row name="Paper">
-        <Choice value={o.paper} options={[['A4', 'A4'], ['letter', 'Letter']]} onChange={(paper) => set({ paper })} />
+        <Choice value={o.paper} options={[['A4', 'A4'], ['Letter', 'Letter']]} onChange={(paper) => set({ paper })} />
       </Row>
       <Row name="Orientation">
         <Choice value={o.orientation} options={[['portrait', 'Portrait'], ['landscape', 'Landscape']]} onChange={(orientation) => set({ orientation })} />
@@ -117,8 +121,8 @@ export function PdfDialog({ note, onClose }: { note: NoteMeta; onClose: () => vo
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn btn-primary" autoFocus onClick={go}>
-          Export
+        <button type="button" className="btn btn-primary" autoFocus disabled={busy} onClick={() => void go()}>
+          {busy ? 'Making the PDF' : 'Export'}
         </button>
       </div>
     </Modal>

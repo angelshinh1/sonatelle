@@ -48,6 +48,10 @@ export const config = {
   revisionEveryMin: int('REVISION_EVERY_MIN', 10),
 
   staticDir: resolve(env.STATIC_DIR ?? 'dist'),
+  /** Chromium for PDF export. The Docker image installs it here. */
+  chromiumPath: env.CHROMIUM_PATH?.trim() || '/usr/bin/chromium',
+  /** Where headless Chromium finds print.html. Defaults to this server; in development, the Vite server. */
+  pdfBaseUrl: env.PDF_BASE_URL?.trim() || null,
   bodyLimitBytes: int('BODY_LIMIT_BYTES', 4 * 1024 * 1024),
   /** Write requests allowed per client per second (burst), to stop a runaway agent. */
   writeRatePerSec: int('WRITE_RATE_PER_SEC', 30),

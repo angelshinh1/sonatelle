@@ -83,8 +83,10 @@ Done (Sonatelle 2.0, November 2026):
   note) with the definition on hover.
 - **Read mode** (eye icon in the note bar): notes open without editing. Tab in the text never leaves
   it (indents in lists, tables and code; otherwise does nothing).
-- **Export as PDF** from the note menu: the browser's print to PDF, with paper, orientation, margins,
-  text size, page numbers, title, date and tags, and open collapsed sections (`PdfDialog.tsx`, print rules in `app.css`).
+- **Export as PDF** from the note menu: the server prints `print.html` (one note, read only) in headless
+  Chromium (`server/pdf.ts`, `POST /api/notes/:id/pdf`) and the file downloads directly. Options: paper,
+  orientation, margins, text size, page numbers, title, date and tags, open collapsed sections. Chromium
+  is in the Docker image; elsewhere set `CHROMIUM_PATH` (and `PDF_BASE_URL` to the Vite server in dev).
 - **Backups:** Markdown mirror pushes to a private GitHub repo (set in `.env`) with a write deploy key
   in `data/.ssh/`.
 - **Fixes:** paragraphs could round-trip into quotes; double-escaped entities from Markdown; underline
