@@ -2220,8 +2220,7 @@ p.s-desc .kbd {
   .tag-add-btn,
   .code-head,
   .bm-edit,
-  .img-handle,
-  .gloss-tip {
+  .img-handle {
     display: none !important;
   }
   .sheet {

@@ -17,7 +17,6 @@ import { Mentions } from '../lib/mentions'
 import { Callout, CodeBlock, SImage } from './nodes'
 import { Uploads } from './upload'
 import { Bookmark } from './bookmark'
-import { Glossary } from './glossary'
 import { NoteLinks, SlashCommands } from './suggest'
 import { duplicateBlock, moveBlock } from './blocks'
 
@@ -136,6 +135,5 @@ export function extensions(get: () => Editor | null = () => null): AnyExtension[
     SlashCommands,
     NoteLinks,
     Mentions,
-    Glossary,
   ]
 }

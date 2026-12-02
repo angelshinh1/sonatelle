@@ -93,7 +93,7 @@ const MIGRATIONS: Migration[] = [
       db.prepare('INSERT INTO events (type, entity, entity_id, source, created_at) VALUES (?, ?, ?, ?, ?)').run('note.updated', 'note', r.id as string, 'system', now)
     }
   },
-  /* 4: glossary terms with your own definitions */ `
+  /* 4: glossary (feature removed; table kept so the version order holds) */ `
   CREATE TABLE IF NOT EXISTS glossary (
     term       TEXT PRIMARY KEY COLLATE NOCASE,
     definition TEXT NOT NULL,

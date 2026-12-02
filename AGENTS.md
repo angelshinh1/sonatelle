@@ -76,11 +76,8 @@ Done (Sonatelle 2.0, November 2026):
   and recent searches.
 - **Data:** Markdown conventions for everything the editor makes (see README table); migration 3 turned
   agent-written `> **Title**` quotes into callouts, with history kept; export and import carry tags.
-- **MCP:** 18 tools, including `list_tags`, `get_revision`, `list_glossary`, `define_term`, and project and tag
+- **MCP:** 16 tools, including `list_tags`, `get_revision`, and project and tag
   filters on search. Connected in Claude Code at user scope as `sonatelle`.
-- **Glossary** (DB migration 4): terms with your own definitions, added from the selection toolbar's more
-  menu and managed in Settings, Writing. Terms are underlined in notes (a decoration, not stored in the
-  note) with the definition on hover.
 - **Read mode** (eye icon in the note bar): notes open without editing. Tab in the text never leaves
   it (indents in lists, tables and code; otherwise does nothing).
 - **Export as PDF** from the note menu: the server prints `print.html` (one note, read only) in headless

@@ -1290,33 +1290,6 @@
   color: var(--ink);
 }
 
-/* Glossary terms: underlined, definition on hover */
-.prose .gloss {
-  text-decoration: underline dotted var(--accent);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
-  cursor: help;
-}
-.gloss-tip {
-  position: fixed;
-  z-index: 60;
-  max-width: min(320px, calc(100vw - 16px));
-  padding: 8px 11px;
-  border-radius: 8px;
-  background: var(--raised);
-  box-shadow: var(--shadow);
-  color: var(--ink-2);
-  font-family: var(--font-ui);
-  font-size: 13px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  pointer-events: none;
-}
-.gloss-actions {
-  display: flex;
-  gap: 2px;
-  flex: none;
-}
 .ProseMirror[contenteditable='false'] .bm-edit {
   display: none;
 }

@@ -106,16 +106,6 @@ export function setTagColor(db: DatabaseSync, name: string, color: string | null
   else db.prepare('DELETE FROM tags WHERE name = ?').run(name)
 }
 
-/** Term (as written) to definition. */
-export function listGlossary(db: DatabaseSync): Record<string, string> {
-  return Object.fromEntries((db.prepare('SELECT term, definition FROM glossary ORDER BY term').all() as Row[]).map((r) => [r.term as string, r.definition as string]))
-}
-
-export function setGlossaryTerm(db: DatabaseSync, term: string, definition: string | null) {
-  if (definition) db.prepare('INSERT INTO glossary (term, definition, updated_at) VALUES (?, ?, ?) ON CONFLICT(term) DO UPDATE SET term = excluded.term, definition = excluded.definition, updated_at = excluded.updated_at').run(term, definition, Date.now())
-  else db.prepare('DELETE FROM glossary WHERE term = ?').run(term)
-}
-
 /** Live notes whose body links to this one. */
 export function backlinks(db: DatabaseSync, id: string): string[] {
   return (db.prepare('SELECT id FROM notes WHERE deleted_at IS NULL AND id != ? AND instr(content, ?) > 0 ORDER BY updated_at DESC').all(id, `sonatelle:note/${id}`) as Row[]).map(

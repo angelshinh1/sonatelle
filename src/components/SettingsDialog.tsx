@@ -8,7 +8,6 @@ import { refresh, resetLocal, useSync } from '../sync'
 import { relativeTime } from '../lib/text'
 import { ask, Modal, toast } from './Dialogs'
 import * as I from './Icons'
-import * as act from '../actions'
 
 function Segmented<K extends keyof Settings>({ k, options }: { k: K; options: { value: Settings[K]; label: ReactNode }[] }) {
   const value = useStore((s) => s.settings[k])
@@ -338,31 +337,6 @@ function Writing() {
         <span className="kbd">1.</span> for numbers, <span className="kbd">[ ]</span> for a checklist, <span className="kbd">&gt;</span> for a quote, <span className="kbd">```</span> for code and{' '}
         <span className="kbd">---</span> for a divider. Type <span className="kbd">$x^2$</span> for inline maths, <span className="kbd">/</span> for any block and <span className="kbd">[[</span> to link a note.
       </p>
-      <Glossary />
-    </>
-  )
-}
-
-function Glossary() {
-  const glossary = useSync((s) => s.glossary)
-  const terms = Object.entries(glossary).sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }))
-  return (
-    <>
-      <div className="settings-sub">Glossary</div>
-      <p className="s-desc">Select a word in a note and choose Add to glossary from the toolbar's more menu. Terms are underlined in every note, with the definition on hover.</p>
-      {terms.length === 0 && <p className="s-desc">No terms yet.</p>}
-      {terms.map(([term, def]) => (
-        <Row key={term} name={term} desc={def}>
-          <span className="gloss-actions">
-              <button className="icon-btn" aria-label={`Edit ${term}`} title="Edit" onClick={() => void act.defineTerm(term)}>
-              <I.Edit size={15} />
-            </button>
-            <button className="icon-btn" aria-label={`Remove ${term}`} title="Remove" onClick={() => act.removeTerm(term)}>
-              <I.Trash size={15} />
-            </button>
-          </span>
-        </Row>
-      ))}
     </>
   )
 }

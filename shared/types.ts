@@ -41,8 +41,6 @@ export interface Library {
   notes: NoteMeta[]
   /** Colour per tag name (lower case). Tags without one get a default. */
   tagColors: Record<string, string>
-  /** Glossary: term (as written) to its definition. */
-  glossary: Record<string, string>
 }
 
 export interface Revision {
@@ -65,7 +63,6 @@ export type EventType =
   | 'note.deleted'
   | 'library.imported'
   | 'tag.updated'
-  | 'glossary.updated'
 
 export interface ChangeEvent {
   seq: number

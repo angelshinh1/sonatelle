@@ -10,7 +10,6 @@ import { IMAGE_TYPES } from './upload'
 import { openPreview } from './preview'
 import type { ImageAlign } from './nodes'
 import * as I from '../components/Icons'
-import { defineTerm } from '../actions'
 
 /* Colours that read well on light and dark pages (dark-mode versions live in prose.css). */
 export const TEXT_COLORS: [string, string | null][] = [
@@ -343,18 +342,6 @@ export function FormatBubble({ editor }: { editor: Editor }) {
                 ))}
               </div>
               <div className="tb-sep" />
-              <button
-                type="button"
-                className="tb-item"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  close()
-                  const { from, to } = editor.state.selection
-                  void defineTerm(editor.state.doc.textBetween(from, to, ' '))
-                }}
-              >
-                <I.Info /> Add to glossary
-              </button>
               <button
                 type="button"
                 className="tb-item"
