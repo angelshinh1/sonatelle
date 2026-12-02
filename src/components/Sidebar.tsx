@@ -391,7 +391,8 @@ export function useReorder(n: NoteMeta, order?: NoteOrder) {
       e.dataTransfer.dropEffect = 'move'
       setEdge(below(e) ? 'below' : 'above')
     },
-    onDragLeave: () => setEdge(null),
+    // Moving onto the row's own text also fires a leave: only clear when the pointer really left the row.
+    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setEdge(null),
     onDrop: (e: DragEvent) => {
       const id = e.dataTransfer.getData(NOTE_MIME)
       setEdge(null)

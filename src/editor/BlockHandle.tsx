@@ -78,7 +78,10 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     const el = wrap.current
     if (!el || touch) return
     const onMove = (e: MouseEvent) => {
-      if (menu || el.classList.contains('dragging')) return
+      if (menu) return
+      // No mousemove fires during a drag, so one now means it ended. (Its dragend is often lost: the drop
+      // re-renders the document and the grip it was sent to is gone.)
+      el.classList.remove('dragging')
       if ((e.target as HTMLElement).closest('.block-handle')) return
       // On the way left to a nested item's handle the pointer crosses its parent's indent, and a hand drifts
       // a little up or down: anywhere left of the block, on its rows give or take a few pixels, keeps the handle.
