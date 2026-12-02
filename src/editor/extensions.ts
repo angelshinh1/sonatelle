@@ -63,8 +63,14 @@ const DollarMath = Extension.create({
 /** Keyboard ways to do what the block handle does with the mouse. */
 const BlockKeys = Extension.create({
   name: 'blockKeys',
+  // Below lists and tables, so Tab still indents list items and moves between cells.
+  priority: 10,
   addKeyboardShortcuts() {
+    // Tab never leaves the text for a button at the top of the page: in code it indents, elsewhere it does nothing.
+    const tab = () => (this.editor.isActive('codeBlock') ? this.editor.commands.insertContent('  ') : true)
     return {
+      Tab: tab,
+      'Shift-Tab': () => true,
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
       'Alt-Shift-ArrowUp': () => moveBlock(this.editor, -1),
       'Alt-Shift-ArrowDown': () => moveBlock(this.editor, 1),

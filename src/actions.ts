@@ -33,6 +33,7 @@ export function newNote(projectId: string | null = null, init: { title?: string 
   if (projectId) reveal({ projectId })
   else useStore.getState().expand([GROUPS.all])
   if (!init.title) useStore.setState({ focusTitleOf: id })
+  useStore.setState({ reading: false })
   useStore.getState().openNote(id)
   return id
 }

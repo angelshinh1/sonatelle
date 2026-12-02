@@ -68,14 +68,14 @@ export function Body({
           return insertImages(ref.current, files, pos)
         },
         // Links to other notes open them. Web links open with Ctrl/Cmd-click; a plain click places the caret.
-        handleClick: (_view, _pos, event) => {
+        handleClick: (view, _pos, event) => {
           const a = (event.target as HTMLElement).closest('a')
           const href = a?.getAttribute('href') ?? ''
           if (a && href.startsWith(NOTE_LINK)) {
             act.openNoteById(href.slice(NOTE_LINK.length))
             return true
           }
-          if (a && (event.metaKey || event.ctrlKey || !editable)) {
+          if (a && (event.metaKey || event.ctrlKey || !view.editable)) {
             window.open(a.href, '_blank', 'noopener')
             return true
           }
@@ -99,6 +99,11 @@ export function Body({
     onReady?.(editor)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
+
+  // Read mode and the Trash switch editing on and off without rebuilding.
+  useEffect(() => {
+    editor?.setEditable(editable, false)
+  }, [editor, editable])
 
   // Keep class (font / size) in sync with settings without rebuilding.
   useEffect(() => {

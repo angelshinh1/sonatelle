@@ -1317,3 +1317,6 @@
   gap: 2px;
   flex: none;
 }
+.ProseMirror[contenteditable='false'] .bm-edit {
+  display: none;
+}

@@ -132,6 +132,8 @@ interface State extends UiPersisted {
   dark: boolean
   /** The note whose Export as PDF dialog is open. */
   pdfFor: string | null
+  /** Read mode: notes open without editing. */
+  reading: boolean
 
   select: (s: Selection) => void
   openNote: (id: string | null) => void
@@ -143,7 +145,7 @@ interface State extends UiPersisted {
   openTag: (name: string) => void
   /** Hides or shows the sidebar: folds it on wide screens, opens or closes the drawer on narrow ones. */
   toggleSidebar: () => void
-  set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark' | 'pdfFor'>>) => void
+  set: (patch: Partial<Pick<State, 'navOpen' | 'focus' | 'searchOpen' | 'settingsOpen' | 'focusTitleOf' | 'dark' | 'pdfFor' | 'reading'>>) => void
 }
 
 export const useStore = create<State>((set, get) => ({
@@ -155,6 +157,7 @@ export const useStore = create<State>((set, get) => ({
   settingsOpen: false,
   focusTitleOf: null,
   pdfFor: null,
+  reading: false,
   dark: typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark',
 
   select: (selection) => set({ selection, navOpen: false }),

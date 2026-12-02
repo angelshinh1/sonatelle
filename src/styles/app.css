@@ -2201,8 +2201,7 @@ p.s-desc .kbd {
   .toast,
   .tag-add,
   .tag-add-btn,
-  .code-copy,
-  .code-head select,
+  .code-head,
   .bm-edit,
   .img-handle,
   .gloss-tip,
@@ -2219,15 +2218,19 @@ p.s-desc .kbd {
   .pdf-expand .prose .details [data-type='detailsContent'] {
     display: block !important;
   }
-  /* Keep things whole across pages, and headings with what follows them. */
+  /* Keep small things whole across pages, and headings with what follows them.
+     Long blocks (code, callouts, quotes) must be free to break, or they leave a blank page behind. */
   .prose img,
-  .prose pre,
-  .prose blockquote,
-  .prose .callout,
   .prose .bookmark,
   .prose tr,
   .prose .tiptap-mathematics-render {
     break-inside: avoid;
+  }
+  .prose pre {
+    padding-top: 12px;
+    overflow: visible !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .prose h1,
   .prose h2,

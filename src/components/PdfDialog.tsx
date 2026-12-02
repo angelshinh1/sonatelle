@@ -14,12 +14,13 @@ interface PdfOptions {
   margins: 'narrow' | 'normal' | 'wide'
   size: 'small' | 'medium' | 'large'
   title: boolean
+  numbers: boolean
   details: boolean
   expand: boolean
 }
 
 const KEY = 'sonatelle:pdf'
-const DEFAULTS: PdfOptions = { paper: 'A4', orientation: 'portrait', margins: 'normal', size: 'medium', title: true, details: false, expand: true }
+const DEFAULTS: PdfOptions = { paper: 'A4', orientation: 'portrait', margins: 'normal', size: 'medium', title: true, numbers: true, details: false, expand: true }
 const MARGINS = { narrow: '12mm', normal: '20mm', wide: '28mm' }
 const SIZES = { small: '10pt', medium: '11.5pt', large: '13pt' }
 
@@ -35,7 +36,9 @@ function print(o: PdfOptions, title: string) {
   const root = document.documentElement
   const was = { theme: root.dataset.theme, title: document.title, size: root.style.getPropertyValue('--body-size') }
   const page = document.createElement('style')
-  page.textContent = `@page { size: ${o.paper} ${o.orientation}; margin: ${MARGINS[o.margins]}; }`
+  // Any margin box turns off the browser's own header and footer (address, date, title).
+  const box = o.numbers ? '@bottom-center { content: counter(page) " / " counter(pages); font: 9pt sans-serif; color: #777; }' : '@bottom-center { content: ""; }'
+  page.textContent = `@page { size: ${o.paper} ${o.orientation}; margin: ${MARGINS[o.margins]}; ${box} }`
   document.head.appendChild(page)
   // Paper is white: print the light theme whatever is showing.
   root.dataset.theme = 'light'
@@ -80,7 +83,7 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
 export function PdfDialog({ note, onClose }: { note: NoteMeta; onClose: () => void }) {
   const [o, setO] = useState(load)
   const set = (patch: Partial<PdfOptions>) => setO({ ...o, ...patch })
-  const flag = (k: 'title' | 'details' | 'expand', label: string) => (
+  const flag = (k: 'title' | 'numbers' | 'details' | 'expand', label: string) => (
     <Row name={label}>
       <button type="button" role="switch" aria-checked={o[k]} aria-label={label} className="switch" onClick={() => set({ [k]: !o[k] })} />
     </Row>
@@ -93,7 +96,7 @@ export function PdfDialog({ note, onClose }: { note: NoteMeta; onClose: () => vo
   return (
     <Modal label="Export as PDF" onClose={onClose} className="dialog pdf-dialog">
       <h3>Export as PDF</h3>
-      <p>Choose Save as PDF as the printer in the next window.</p>
+      <p>Choose Save as PDF as the printer in the next window. If you still see the web address or date, turn off Headers and footers there.</p>
       <Row name="Paper">
         <Choice value={o.paper} options={[['A4', 'A4'], ['letter', 'Letter']]} onChange={(paper) => set({ paper })} />
       </Row>
@@ -107,6 +110,7 @@ export function PdfDialog({ note, onClose }: { note: NoteMeta; onClose: () => vo
         <Choice value={o.size} options={[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]} onChange={(size) => set({ size })} />
       </Row>
       {flag('title', 'Include the title')}
+      {flag('numbers', 'Page numbers')}
       {flag('details', 'Include date and tags')}
       {flag('expand', 'Open collapsed sections')}
       <div className="dialog-actions">

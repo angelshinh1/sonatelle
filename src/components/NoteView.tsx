@@ -35,10 +35,12 @@ export function NoteView({ note }: { note: NoteMeta }) {
   const settings = useStore((s) => s.settings)
   const focus = useStore((s) => s.focus)
   const pdfFor = useStore((s) => s.pdfFor)
+  const reading = useStore((s) => s.reading)
   const set = useStore((s) => s.set)
   const status = useSync((s) => s.status)
   const queued = useSync((s) => s.pending)
   const trashed = note.deletedAt !== null
+  const locked = trashed || reading
 
   const [body, setBody] = useState<{ content: DocNode | null; text: string } | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -236,23 +238,36 @@ export function NoteView({ note }: { note: NoteMeta }) {
             >
               <I.Pick filled={note.important} size={17} />
             </button>
-            <span className="bar-sep" />
-            <button className="icon-btn hide-focus" aria-label="Insert image" title="Insert image" disabled={!editor} onClick={() => editor && COMMANDS.find((c) => c.id === 'image')!.run(editor)}>
-              <I.Image size={17} />
+            <button
+              className="icon-btn"
+              aria-pressed={reading}
+              aria-label={reading ? 'Back to editing' : 'Read mode'}
+              title={reading ? 'Back to editing' : 'Read mode: read without editing'}
+              onClick={() => set({ reading: !reading })}
+            >
+              {reading ? <I.Edit size={16} /> : <I.Eye size={17} />}
             </button>
-            <MenuButton
-              label="Insert"
-              title="Insert a block (or type / in the text)"
-              className="icon-btn hide-focus"
-              icon={<I.Plus size={18} />}
-              items={() => [
-                { heading: 'Insert' },
-                ...INSERTABLE.map((id) => {
-                  const c = COMMANDS.find((x) => x.id === id)!
-                  return { label: c.label, icon: c.icon, hint: c.hint, onSelect: () => editor && c.run(editor) }
-                }),
-              ]}
-            />
+            {!reading && (
+              <>
+                <span className="bar-sep" />
+                <button className="icon-btn hide-focus" aria-label="Insert image" title="Insert image" disabled={!editor} onClick={() => editor && COMMANDS.find((c) => c.id === 'image')!.run(editor)}>
+                  <I.Image size={17} />
+                </button>
+                <MenuButton
+                  label="Insert"
+                  title="Insert a block (or type / in the text)"
+                  className="icon-btn hide-focus"
+                  icon={<I.Plus size={18} />}
+                  items={() => [
+                    { heading: 'Insert' },
+                    ...INSERTABLE.map((id) => {
+                      const c = COMMANDS.find((x) => x.id === id)!
+                      return { label: c.label, icon: c.icon, hint: c.hint, onSelect: () => editor && c.run(editor) }
+                    }),
+                  ]}
+                />
+              </>
+            )}
           </>
         )}
         <button
@@ -288,7 +303,7 @@ export function NoteView({ note }: { note: NoteMeta }) {
             rows={1}
             placeholder="Untitled"
             value={title}
-            readOnly={trashed}
+            readOnly={locked}
             aria-label="Title"
             onChange={(e) => {
               const v = e.target.value.replace(/\n/g, ' ')
@@ -327,13 +342,13 @@ export function NoteView({ note }: { note: NoteMeta }) {
               </>
             )}
           </div>
-          <TagEditor note={note} readOnly={trashed} />
+          <TagEditor note={note} readOnly={locked} />
 
           {body ? (
             <Body
               key={reloadKey}
               initial={body.content as JSONContent | null}
-              editable={!trashed}
+              editable={!locked}
               className="prose"
               onChange={(j, t) => onBodyChange.current(j, t)}
               onReady={(ed) => {

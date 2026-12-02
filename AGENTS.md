@@ -81,8 +81,10 @@ Done (Sonatelle 2.0, November 2026):
 - **Glossary** (DB migration 4): terms with your own definitions, added from the selection toolbar's more
   menu and managed in Settings, Writing. Terms are underlined in notes (a decoration, not stored in the
   note) with the definition on hover.
+- **Read mode** (eye icon in the note bar): notes open without editing. Tab in the text never leaves
+  it (indents in lists, tables and code; otherwise does nothing).
 - **Export as PDF** from the note menu: the browser's print to PDF, with paper, orientation, margins,
-  text size, title, date and tags, and open collapsed sections (`PdfDialog.tsx`, print rules in `app.css`).
+  text size, page numbers, title, date and tags, and open collapsed sections (`PdfDialog.tsx`, print rules in `app.css`).
 - **Backups:** Markdown mirror pushes to a private GitHub repo (set in `.env`) with a write deploy key
   in `data/.ssh/`.
 - **Fixes:** paragraphs could round-trip into quotes; double-escaped entities from Markdown; underline

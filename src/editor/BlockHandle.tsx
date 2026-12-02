@@ -79,6 +79,12 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     const onMove = (e: MouseEvent) => {
       if (menu || el.classList.contains('dragging')) return
       if ((e.target as HTMLElement).closest('.block-handle')) return
+      // On the way left to a nested item's handle the pointer crosses its parent's indent: keep the handle put.
+      const cur = spotRef.current && editor.view.nodeDOM(spotRef.current.block.pos)
+      if (cur instanceof HTMLElement) {
+        const r = cur.getBoundingClientRect()
+        if (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX < r.left && e.clientX >= r.left - 64) return
+      }
       const dom = editor.view.dom.getBoundingClientRect()
       const hit = editor.view.posAtCoords({ left: Math.max(dom.left + 4, Math.min(e.clientX, dom.right - 4)), top: e.clientY })
       if (!hit) return
