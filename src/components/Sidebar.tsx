@@ -361,7 +361,7 @@ function ProjectRow({ p }: { p: Project }) {
             <ProjectRow key={k.id} p={k} />
           ))}
           {notes.map((n) => (
-            <NoteRow key={n.id} n={n} />
+            <NoteRow key={n.id} n={n} order={{ projectId: p.id, list: notes }} />
           ))}
           {kids.length === 0 && notes.length === 0 && (
             <p className="hint">
@@ -374,12 +374,43 @@ function ProjectRow({ p }: { p: Project }) {
   )
 }
 
-function NoteRow({ n }: { n: NoteMeta }) {
+export type NoteOrder = { projectId: string; list: NoteMeta[] }
+
+/** Lets notes be dropped above or below a note in a project's list, to reorder them. */
+export function useReorder(n: NoteMeta, order?: NoteOrder) {
+  const [edge, setEdge] = useState<'above' | 'below' | null>(null)
+  const below = (e: DragEvent) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return e.clientY >= r.top + r.height / 2
+  }
+  const props = order && {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(NOTE_MIME)) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.dataTransfer.dropEffect = 'move'
+      setEdge(below(e) ? 'below' : 'above')
+    },
+    onDragLeave: () => setEdge(null),
+    onDrop: (e: DragEvent) => {
+      const id = e.dataTransfer.getData(NOTE_MIME)
+      setEdge(null)
+      if (!id) return
+      e.preventDefault()
+      e.stopPropagation()
+      act.placeNote(id, order.projectId, order.list, n.id, below(e))
+    },
+  }
+  return { cls: edge ? ` drop-${edge}` : '', props }
+}
+
+function NoteRow({ n, order }: { n: NoteMeta; order?: NoteOrder }) {
   const active = useStore((s) => s.selection?.kind === 'note' && s.selection.id === n.id)
   const openNote = useStore((s) => s.openNote)
   const [menuOpen, setMenuOpen] = useState(false)
+  const reorder = useReorder(n, order)
   return (
-    <div className="row note" onContextMenu={(e) => openContextMenu(e, noteMenu(n))}>
+    <div className={'row note' + reorder.cls} {...reorder.props} onContextMenu={(e) => openContextMenu(e, noteMenu(n))}>
       <button
         className={'row-btn' + (active ? ' active' : '') + (n.title ? '' : ' untitled')}
         aria-current={active ? 'page' : undefined}

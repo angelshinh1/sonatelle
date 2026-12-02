@@ -7,7 +7,7 @@ import { MenuButton } from './Menu'
 import { openContextMenu } from './ContextMenu'
 import { TagChip } from './Tags'
 import { noteMenu } from '../noteMenu'
-import { dragNote, dragProject, projectMenu, useDrop, NavButton } from './Sidebar'
+import { dragNote, dragProject, projectMenu, useDrop, useReorder, NavButton, type NoteOrder } from './Sidebar'
 import * as I from './Icons'
 
 /** A project's own page: its name, what it's for, and everything inside it. */
@@ -94,7 +94,7 @@ export function ProjectView({ project: p }: { project: Project }) {
             {notes.length ? (
               <div className="p-list">
                 {notes.map((n) => (
-                  <NoteCard key={n.id} n={n} />
+                  <NoteCard key={n.id} n={n} order={{ projectId: p.id, list: notes }} />
                 ))}
               </div>
             ) : (
@@ -203,11 +203,12 @@ function SubProject({ p }: { p: Project }) {
   )
 }
 
-export function NoteCard({ n, showProject }: { n: NoteMeta; showProject?: boolean }) {
+export function NoteCard({ n, showProject, order }: { n: NoteMeta; showProject?: boolean; order?: NoteOrder }) {
   const lib = useLibrary()
+  const reorder = useReorder(n, order)
   const where = showProject ? projectPath(lib.projects, n.projectId).map((p) => p.name).join(' / ') : ''
   return (
-    <div className="p-row note" onContextMenu={(e) => openContextMenu(e, noteMenu(n, { open: true }))}>
+    <div className={'p-row note' + reorder.cls} {...reorder.props} onContextMenu={(e) => openContextMenu(e, noteMenu(n, { open: true }))}>
       <button className="p-row-main" draggable onDragStart={(e) => dragNote(e, n.id)} onClick={() => act.openNoteById(n.id)}>
         <span className="p-row-text">
           <span className={'p-row-title' + (n.title ? '' : ' untitled')}>{n.title || 'Untitled'}</span>

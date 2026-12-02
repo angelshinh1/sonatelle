@@ -24,6 +24,8 @@ export interface NoteMeta {
   important: boolean
   tags: string[]
   createdAt: number
+  /** Order inside its project, when you have dragged it; otherwise creation time decides. */
+  position?: number
   updatedAt: number
   deletedAt: number | null
   version: number

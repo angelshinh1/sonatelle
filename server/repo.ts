@@ -50,6 +50,7 @@ const toMeta = (r: Row): NoteMeta => {
     important: !!r.important,
     tags: parseTags(r.tags),
     createdAt: Number(r.created_at),
+    ...(r.position == null ? {} : { position: Number(r.position) }),
     updatedAt: Number(r.updated_at),
     deletedAt: r.deleted_at == null ? null : Number(r.deleted_at),
     version: Number(r.version),
@@ -82,7 +83,7 @@ export function listProjects(db: DatabaseSync): Project[] {
 export function listNoteMeta(db: DatabaseSync): NoteMeta[] {
   return (
     db
-      .prepare('SELECT id, title, text, project_id, starred, important, tags, created_at, updated_at, deleted_at, version FROM notes ORDER BY updated_at DESC')
+      .prepare('SELECT id, title, text, project_id, starred, important, tags, created_at, position, updated_at, deleted_at, version FROM notes ORDER BY updated_at DESC')
       .all() as Row[]
   ).map(toMeta)
 }
@@ -218,11 +219,11 @@ export function deleteProjectRows(db: DatabaseSync, ids: string[]) {
 
 export function upsertNote(db: DatabaseSync, n: Note) {
   db.prepare(
-    `INSERT INTO notes (id, title, text, content, project_id, starred, important, tags, created_at, updated_at, deleted_at, version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO notes (id, title, text, content, project_id, starred, important, tags, created_at, updated_at, deleted_at, version, position)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET title = excluded.title, text = excluded.text, content = excluded.content,
        project_id = excluded.project_id, starred = excluded.starred, important = excluded.important, tags = excluded.tags,
-       updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, version = excluded.version`,
+       updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, version = excluded.version, position = excluded.position`,
   ).run(
     n.id,
     n.title,
@@ -236,6 +237,7 @@ export function upsertNote(db: DatabaseSync, n: Note) {
     n.updatedAt,
     n.deletedAt,
     n.version,
+    n.position ?? null,
   )
   db.prepare('DELETE FROM notes_fts WHERE note_id = ?').run(n.id)
   db.prepare('INSERT INTO notes_fts (note_id, title, text) VALUES (?, ?, ?)').run(n.id, n.title, n.text)

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Editor, Range } from '@tiptap/react'
+import { Fragment, type Node } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
 import { ask } from '../components/Dialogs'
 import { askBookmark } from './bookmark'
 import * as I from '../components/Icons'
@@ -27,6 +29,48 @@ const start = (editor: Editor, range?: Range) => (range ? editor.chain().focus()
 /** Leaves any list, quote or callout so the block can be retyped cleanly. */
 const plain = (editor: Editor, range?: Range) => start(editor, range).clearNodes()
 
+/**
+ * Inside a list, turns just the caret's item into another kind of list where it stands, so nesting and
+ * the items around it stay put (leaving the list first would flatten everything under its parent).
+ * Returns false outside a list, for the usual convert.
+ */
+function relist(editor: Editor, kind: 'bulletList' | 'orderedList' | 'taskList'): boolean {
+  const { state } = editor
+  const { $from } = state.selection
+  for (let d = $from.depth; d > 1; d--) {
+    const item = $from.node(d)
+    if (item.type.name !== 'listItem' && item.type.name !== 'taskItem') continue
+    const list = $from.node(d - 1)
+    if (list.type.name === kind) return true
+    const i = $from.index(d - 1)
+    const slice = (a: number, b: number) => {
+      const out: Node[] = []
+      for (let k = a; k < b; k++) out.push(list.child(k))
+      return Fragment.fromArray(out)
+    }
+    let made: Node
+    try {
+      made = state.schema.nodes[kind].create(null, state.schema.nodes[kind === 'taskList' ? 'taskItem' : 'listItem'].createChecked(null, item.content))
+    } catch {
+      return false
+    }
+    const parts = [...(i > 0 ? [list.copy(slice(0, i))] : []), made, ...(i < list.childCount - 1 ? [list.copy(slice(i + 1, list.childCount))] : [])]
+    const pos = $from.before(d - 1)
+    const tr = state.tr.replaceWith(pos, pos + list.nodeSize, parts)
+    // Each split before the item adds a closing and an opening tag.
+    tr.setSelection(TextSelection.create(tr.doc, $from.pos + (i > 0 ? 2 : 0)))
+    editor.view.dispatch(tr.scrollIntoView())
+    editor.view.focus()
+    return true
+  }
+  return false
+}
+
+const toList = (kind: 'bulletList' | 'orderedList' | 'taskList', fallback: (e: Editor) => boolean) => (e: Editor, r?: Range) => {
+  if (r) e.chain().focus().deleteRange(r).run()
+  if (!relist(e, kind)) fallback(e)
+}
+
 export async function insertMath(editor: Editor, display: boolean, range?: Range) {
   const sel = range ? '' : editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ')
   if (range) editor.chain().focus().deleteRange(range).run()
@@ -53,9 +97,9 @@ export const COMMANDS: BlockCommand[] = [
   { id: 'h1', label: 'Heading 1', desc: 'Large section heading', icon: <I.H1 />, keywords: 'title h1 #', hint: '#', convert: true, run: (e, r) => plain(e, r).setHeading({ level: 1 }).run() },
   { id: 'h2', label: 'Heading 2', desc: 'Medium section heading', icon: <I.H2 />, keywords: 'subtitle h2 ##', hint: '##', convert: true, run: (e, r) => plain(e, r).setHeading({ level: 2 }).run() },
   { id: 'h3', label: 'Heading 3', desc: 'Small section heading', icon: <I.H3 />, keywords: 'h3 ###', hint: '###', convert: true, run: (e, r) => plain(e, r).setHeading({ level: 3 }).run() },
-  { id: 'bullet', label: 'Bulleted list', desc: 'A simple list', icon: <I.List />, keywords: 'ul unordered - *', hint: '-', convert: true, run: (e, r) => plain(e, r).toggleBulletList().run() },
-  { id: 'numbered', label: 'Numbered list', desc: 'A list with numbers', icon: <I.ListOrdered />, keywords: 'ol ordered 1.', hint: '1.', convert: true, run: (e, r) => plain(e, r).toggleOrderedList().run() },
-  { id: 'todo', label: 'Checklist', desc: 'Track tasks with checkboxes', icon: <I.Todo />, keywords: 'todo task checkbox [ ]', hint: '[ ]', convert: true, run: (e, r) => plain(e, r).toggleTaskList().run() },
+  { id: 'bullet', label: 'Bulleted list', desc: 'A simple list', icon: <I.List />, keywords: 'ul unordered - *', hint: '-', convert: true, run: toList('bulletList', (e) => plain(e).toggleBulletList().run()) },
+  { id: 'numbered', label: 'Numbered list', desc: 'A list with numbers', icon: <I.ListOrdered />, keywords: 'ol ordered 1.', hint: '1.', convert: true, run: toList('orderedList', (e) => plain(e).toggleOrderedList().run()) },
+  { id: 'todo', label: 'Checklist', desc: 'Track tasks with checkboxes', icon: <I.Todo />, keywords: 'todo task checkbox [ ]', hint: '[ ]', convert: true, run: toList('taskList', (e) => plain(e).toggleTaskList().run()) },
   { id: 'quote', label: 'Quote', desc: 'Words someone said or wrote', icon: <I.Quote />, keywords: 'blockquote citation >', hint: '>', convert: true, run: (e, r) => plain(e, r).toggleBlockquote().run() },
   { id: 'callout', label: 'Callout', desc: 'Make a point stand out', icon: <I.Callout />, keywords: 'note info tip warning aside box', convert: true, run: (e, r) => plain(e, r).setCallout().run() },
   { id: 'code', label: 'Code block', desc: 'Code with syntax highlighting', icon: <I.Code />, keywords: 'snippet pre ```', hint: '```', convert: true, run: (e, r) => plain(e, r).setCodeBlock().run() },

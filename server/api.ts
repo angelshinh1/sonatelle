@@ -68,6 +68,7 @@ const NotePatch = z.object({
   starred: z.boolean().optional(),
   important: z.boolean().optional(),
   tags: tags.optional(),
+  position: z.number().finite().optional(),
   baseVersion: z.number().int().optional(),
 })
 

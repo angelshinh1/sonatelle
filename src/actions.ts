@@ -1,5 +1,5 @@
 import { uid } from './api'
-import { projectPath, subtreeIds, type NoteMeta, type Project } from './data'
+import { orderOf, projectPath, subtreeIds, type NoteMeta, type Project } from './data'
 import { ask, toast } from './components/Dialogs'
 import { GROUPS, useStore } from './store'
 import { loadBody, mutate, useSync } from './sync'
@@ -103,6 +103,27 @@ export async function moveNote(note: NoteMeta) {
   mutate({ kind: 'patchNote', id: note.id, patch: { projectId: target } })
   reveal({ noteId: note.id })
   toast('Note moved')
+}
+
+/** Drops a note just before or after another in a project's list, moving it into that project if needed. */
+export function placeNote(noteId: string, projectId: string, list: NoteMeta[], targetId: string, after: boolean) {
+  const note = useSync.getState().notes.find((n) => n.id === noteId)
+  if (!note || noteId === targetId) return
+  const rest = list.filter((n) => n.id !== noteId)
+  const t = rest.findIndex((n) => n.id === targetId)
+  if (t < 0) return
+  const i = t + (after ? 1 : 0)
+  const prev = rest[i - 1]
+  const next = rest[i]
+  const move = note.projectId !== projectId ? { projectId } : {}
+  const position = prev && next ? (orderOf(prev) + orderOf(next)) / 2 : prev ? orderOf(prev) + 1024 : orderOf(next) - 1024
+  if (!prev || !next || (position > orderOf(prev) && position < orderOf(next))) {
+    mutate({ kind: 'patchNote', id: noteId, patch: { ...move, position } })
+  } else {
+    // No room left between the two (same timestamp, or many drops into one gap): renumber the list.
+    const order = [...rest.slice(0, i), note, ...rest.slice(i)]
+    order.forEach((n, k) => mutate({ kind: 'patchNote', id: n.id, patch: { ...(n.id === noteId ? move : {}), position: (k + 1) * 1024 } }))
+  }
 }
 
 export function moveNoteTo(noteId: string, projectId: string | null) {

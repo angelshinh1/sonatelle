@@ -94,6 +94,20 @@ describe('service', () => {
     expect((await svc.library()).notes[0].title).toBe('v2')
   })
 
+  it('keeps a dragged note order without touching when it was edited', async () => {
+    const { svc } = boot()
+    const n = svc.createNote({ title: 'a' }, 'test')
+    expect(n.position).toBeUndefined()
+    svc.updateNote(n.id, { position: 1.5 }, 'test')
+    const meta = (await svc.library()).notes[0]
+    expect(meta.position).toBe(1.5)
+    expect(meta.updatedAt).toBe(n.updatedAt)
+    // An export carries it, and a full re-import (library wiped first) keeps it.
+    const file = JSON.parse(JSON.stringify(svc.exportAll()))
+    await svc.importAll(file, 'replace', 'test')
+    expect((await svc.library()).notes.find((x) => x.id === n.id)?.position).toBe(1.5)
+  })
+
   it('works with Redis configured but unreachable', async () => {
     const opened = openPrimary({ primary: join(dir, 'p.db'), replica: join(dir, 'r.db'), snapshotDir: join(dir, 's') })
     const cache = new Cache({ redisUrl: 'redis://127.0.0.1:1', ttlSec: 60 })

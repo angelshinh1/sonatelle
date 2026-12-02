@@ -100,6 +100,11 @@ const MIGRATIONS: Migration[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  /* 5: notes can be put in your own order inside a project (null: by creation) */
+  (db: DatabaseSync) => {
+    const cols = db.prepare('PRAGMA table_info(notes)').all() as { name: string }[]
+    if (!cols.some((c) => c.name === 'position')) db.exec('ALTER TABLE notes ADD COLUMN position REAL')
+  },
 ]
 
 function migrate(db: DatabaseSync) {

@@ -28,6 +28,7 @@ export interface NotePatch {
   starred?: boolean
   important?: boolean
   tags?: string[]
+  position?: number
   /** The version the writer last saw. A mismatch keeps the other version in history. */
   baseVersion?: number
 }
@@ -367,6 +368,7 @@ export class Service {
       if (patch.starred !== undefined) next.starred = patch.starred
       if (patch.important !== undefined) next.important = patch.important
       if (patch.tags !== undefined) next.tags = cleanTags(patch.tags)
+      if (patch.position !== undefined) next.position = patch.position
 
       // History: keep the old words when someone else changes them, when the
       // writer was looking at an older version, or every few minutes of typing.
@@ -508,6 +510,7 @@ export class Service {
           important: !!raw.important,
           tags: cleanTags(raw.tags),
           createdAt: Number(raw.createdAt) || Date.now(),
+          position: typeof raw.position === 'number' && Number.isFinite(raw.position) ? raw.position : undefined,
           updatedAt: Number(raw.updatedAt) || Date.now(),
           deletedAt: raw.deletedAt == null ? null : Number(raw.deletedAt),
           version: 1,

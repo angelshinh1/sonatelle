@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import type { NoteMeta, Project } from '../shared/types.ts'
 import { useSync } from './sync'
 
+
+export const orderOf = (n: NoteMeta) => n.position ?? n.createdAt
 export type { NoteMeta, Project }
 
 export interface Library {
@@ -63,8 +65,8 @@ export function useLibrary(): Library {
       if (!notesIn.has(n.projectId)) notesIn.set(n.projectId, [])
       notesIn.get(n.projectId)!.push(n)
     }
-    // Inside a project, notes stay in the order they were created, so edits do not reshuffle them.
-    for (const list of notesIn.values()) list.sort((a, b) => a.createdAt - b.createdAt)
+    // Inside a project, notes keep the order you dragged them into (else creation order), so edits do not reshuffle them.
+    for (const list of notesIn.values()) list.sort((a, b) => orderOf(a) - orderOf(b))
     const tags = new Map<string, TagInfo>()
     for (const n of live)
       for (const t of n.tags ?? []) {

@@ -24,7 +24,7 @@ import { api, ApiError, clientId, OfflineError } from './api'
 
 export type Op =
   | { kind: 'createNote'; note: Pick<NoteMeta, 'id' | 'projectId' | 'starred' | 'important'> & { title: string; createdAt: number; tags?: string[] } }
-  | { kind: 'patchNote'; id: string; patch: Partial<Pick<NoteMeta, 'title' | 'projectId' | 'starred' | 'important' | 'tags'>> }
+  | { kind: 'patchNote'; id: string; patch: Partial<Pick<NoteMeta, 'title' | 'projectId' | 'starred' | 'important' | 'tags' | 'position'>> }
   | { kind: 'setTagColor'; name: string; color: string | null }
   | { kind: 'saveBody'; id: string; title?: string; content: DocNode; text: string; baseVersion?: number }
   | { kind: 'trashNote'; id: string }

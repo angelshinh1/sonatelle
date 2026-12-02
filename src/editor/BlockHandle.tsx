@@ -34,6 +34,7 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
   spotRef.current = spot
   const [touch] = useState(isTouch)
   const [line, setLine] = useState<{ top: number; left: number; width: number } | null>(null)
+  const dragged = useRef(false) // a touch drag just ended: its click must not open the menu
   const drag = useRef<{ x: number; y: number; moving: boolean; target: number | null; lastY: number; timer?: number } | null>(null)
 
   const place = useCallback(
@@ -79,16 +80,20 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     const onMove = (e: MouseEvent) => {
       if (menu || el.classList.contains('dragging')) return
       if ((e.target as HTMLElement).closest('.block-handle')) return
-      // On the way left to a nested item's handle the pointer crosses its parent's indent: keep the handle put.
+      // On the way left to a nested item's handle the pointer crosses its parent's indent, and a hand drifts
+      // a little up or down: anywhere left of the block, on its rows give or take a few pixels, keeps the handle.
       const cur = spotRef.current && editor.view.nodeDOM(spotRef.current.block.pos)
       if (cur instanceof HTMLElement) {
         const r = cur.getBoundingClientRect()
-        if (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX < r.left && e.clientX >= r.left - 64) return
+        if (e.clientX < r.left && e.clientY >= r.top - 10 && e.clientY <= r.bottom + 10) return
       }
+      // Over a list item's bullet or checkbox (not text), the editor's own hit test answers with the parent item.
+      const li = (e.target as HTMLElement).closest('li')
+      const content = li && editor.view.dom.contains(li) ? (li.querySelector(':scope > div') ?? li) : null
       const dom = editor.view.dom.getBoundingClientRect()
-      const hit = editor.view.posAtCoords({ left: Math.max(dom.left + 4, Math.min(e.clientX, dom.right - 4)), top: e.clientY })
-      if (!hit) return
-      const block = blockAt(editor.state, hit.inside >= 0 ? hit.inside : hit.pos)
+      const hit = content ? null : editor.view.posAtCoords({ left: Math.max(dom.left + 4, Math.min(e.clientX, dom.right - 4)), top: e.clientY })
+      if (!content && !hit) return
+      const block = blockAt(editor.state, content ? editor.view.posAtDOM(content, 0) : hit!.inside >= 0 ? hit!.inside : hit!.pos)
       if (!block) return
       if (spotRef.current?.block.pos === block.pos && spotRef.current.block.node === block.node) return
       place(block)
@@ -182,6 +187,7 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     drag.current = { x: e.clientX, y: e.clientY, moving: false, target: null, lastY: e.clientY }
+    dragged.current = false
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current
@@ -212,7 +218,9 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
     wrap.current?.classList.remove('dragging')
     setLine(null)
     const s = spotRef.current
-    if (!d.moving) return openMenu()
+    // A tap opens the menu from onClick: opened here, the tap's own click would land on a menu item.
+    if (!d.moving) return
+    dragged.current = true
     if (s && d.target !== null && moveBlockTo(editor, s.block, d.target)) {
       const block = blockAt(editor.state, editor.state.selection.from)
       if (block) place(block)
@@ -278,7 +286,10 @@ export function BlockHandle({ editor, wrap }: { editor: Editor; wrap: React.RefO
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            onClick={() => !touch && openMenu()}
+            onClick={() => {
+              if (dragged.current) dragged.current = false
+              else openMenu()
+            }}
           >
             <I.Grip size={14} />
           </button>

@@ -73,7 +73,8 @@ Done (Sonatelle 2.0, November 2026):
   focus mode with word count and typewriter scrolling.
 - **Organising:** sidebar can be hidden (panel icon or `Ctrl Shift \`, remembered); tags with colours and a tag page (DB migration 2); sidebar with Recent, Starred,
   Important, Projects, Tags, All notes, Trash; note context menu; search filters (project, tag, date)
-  and recent searches.
+  and recent searches. Notes inside a project keep creation order, or the order you drag them into in the
+  sidebar or on the project page (DB migration 5, `position`; carried in exports).
 - **Data:** Markdown conventions for everything the editor makes (see README table); migration 3 turned
   agent-written `> **Title**` quotes into callouts, with history kept; export and import carry tags.
 - **MCP:** 16 tools, including `list_tags`, `get_revision`, and project and tag
@@ -88,7 +89,8 @@ Done (Sonatelle 2.0, November 2026):
   in `data/.ssh/`.
 - **Fixes:** paragraphs could round-trip into quotes; double-escaped entities from Markdown; underline
   dropped in Markdown; confirmed changes briefly vanishing (lost focus on new notes); images splitting
-  paragraphs; crash when a note changed remotely.
+  paragraphs; crash when a note changed remotely; nested list items showing the parent's handle; a tap on
+  the phone grip hitting a menu item; turning a nested list item into another list flattening the list.
 
 Known limits:
 
